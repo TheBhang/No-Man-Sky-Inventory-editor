@@ -8,6 +8,7 @@ using NMSE.Data;
 using NMSE.IO;
 using NMSE.Models;
 using NMSE.UI.Controls;
+using NMSE.UI.Dialogs;
 using NMSE.UI.Panels;
 using NMSE.UI.Util;
 
@@ -18,7 +19,7 @@ public partial class MainFormResources : Form
     public const string AppName = "NMSE (NO MAN'S SAVE EDITOR)";
     // VerMajor, VerMinor, VerPatch and SuppGameRel are generated from version.json into BuildInfo.g.cs
     public const string IconPath = "Resources/app/NMSE.ico";
-    public const string GitHubUrl = "https://github.com/vectorcmdr/NMSE";
+    public const string GitHubUrl = "https://github.com/TheBhang/NMSE-CZ";
     public const string ReleaseNotesUrl = "https://github.com/vectorcmdr/NMSE/releases/latest";
     public const string SponsorUrl = "https://github.com/sponsors/vectorcmdr";
     public const string GitHubCreatorUrl = "https://github.com/vectorcmdr";
@@ -57,6 +58,9 @@ public partial class MainFormResources : Form
     private ToolStripComboBox _saveFileCombo;
     private readonly ToolStripButton _loadButton;
     private readonly ToolStripButton _saveButton;
+    private readonly ToolStripLabel _unsavedLabel = new() { Visible = false };
+    private readonly ToolStripButton _foldersButton = new() { CheckOnClick = true, Alignment = ToolStripItemAlignment.Right };
+    private readonly SideNavigation _navigation = new();
     private readonly ToolStripComboBox _backupPathCombo;
     private readonly ToolStripButton _backupBrowseButton;
 
@@ -81,6 +85,8 @@ public partial class MainFormResources : Form
     private readonly ExportConfigPanel _exportConfigPanel;
     private readonly RawJsonPanel _rawJsonPanel;
     private readonly DatabaseSearchPanel _databaseSearchPanel;
+    private readonly OverviewPanel _overviewPanel;
+    private const int OverviewTab = 16;
 
     // Data
     private readonly GameItemDatabase _database = new();
@@ -91,7 +97,18 @@ public partial class MainFormResources : Form
     private List<List<string>> _saveSlotFiles = new();
     private JsonObject? _currentSaveData;
     private string? _currentFilePath;
-    private bool _hasUnsavedChanges;
+    private bool _unsavedChanges;
+
+    /// <summary>Whether there are edits not written to disk. Also drives the hint next to Save.</summary>
+    private bool _hasUnsavedChanges
+    {
+        get => _unsavedChanges;
+        set
+        {
+            _unsavedChanges = value;
+            _unsavedLabel.Visible = value && _currentSaveData != null;
+        }
+    }
 
     // External file change detection (another program, cloud sync or the game writes
     // to the loaded save/meta/account files while the editor is open).
@@ -135,8 +152,8 @@ public partial class MainFormResources : Form
     /// <summary>Current editor lock state, so repeated lock/unlock requests are no-ops.</summary>
     private bool _editorLocked;
 
-    /// <summary>Background icon preload task started during construction.</summary>
-    private Task? _iconPreloadTask;
+    /// <summary>Reads the item files while the window is being built. They do not depend on each other.</summary>
+    private readonly Task _itemsLoadTask;
 
     /// <summary>Cached application icon so we can re-apply it after window style changes
     /// (e.g. the Opacity 0 to 1 transition that removes WS_EX_LAYERED).</summary>
@@ -151,6 +168,9 @@ public partial class MainFormResources : Form
 
     public MainFormResources()
     {
+        string itemsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "json");
+        _itemsLoadTask = Task.Run(() => _database.LoadItemsFromJsonDirectory(itemsPath));
+
         SuspendLayout();
 
         // Initialize components
@@ -158,7 +178,7 @@ public partial class MainFormResources : Form
         _toolStrip = new ToolStrip();
         _toolStrip2 = new ToolStrip();
         _statusStrip = new StatusStrip();
-        _tabControl = new DoubleBufferedTabControl();
+        _tabControl = new DoubleBufferedTabControl { HideHeaders = true };
         _statusLabel = new ToolStripStatusLabel("Ready");
         _itemCountLabel = new ToolStripStatusLabel("") { Alignment = ToolStripItemAlignment.Right };
         _directoryCombo = new ToolStripComboBox { AutoSize = false, Width = 440 };
@@ -190,6 +210,13 @@ public partial class MainFormResources : Form
         _exportConfigPanel = new ExportConfigPanel();
         _rawJsonPanel = new RawJsonPanel();
         _databaseSearchPanel = new DatabaseSearchPanel();
+        _overviewPanel = new OverviewPanel();
+        _overviewPanel.PageRequested += index => _tabControl.SelectedIndex = index;
+        _overviewPanel.UpgradeRequested += ShowUpgrade;
+        _overviewPanel.SuppliesRequested += () => OnToolsSupplies(this, EventArgs.Empty);
+        _overviewPanel.SalvagedDataRequested += ChangeSalvagedData;
+        _overviewPanel.MissionsRequested += () => OnToolsMissions(this, EventArgs.Empty);
+        _mainStatsPanel.SalvagedDataRequested += (_, _) => ChangeSalvagedData();
 
         // Embed Recipes as a sub-tab inside Discoveries
         _cataloguePanel.AddRecipeTab(_recipePanel);
@@ -211,7 +238,7 @@ public partial class MainFormResources : Form
         _companionPanel.DataModified += OnPanelDataModified;
         _companionPanel.ExosuitCargoModified += OnCompanionExosuitCargoModified;
         _byteBeatPanel.DataModified += OnPanelDataModified;
-        _rawJsonPanel.DataModified += OnPanelDataModified;
+        _rawJsonPanel.DataModified += OnRawJsonModified;
 
         // Wire up GOTO JSON navigation from sub-panels
         _fleetPanel.GoToJsonRequested += OnGoToJsonRequested;
@@ -252,7 +279,6 @@ public partial class MainFormResources : Form
 
         DpiScaling.Initialize(this);
         ResumeLayout(false);
-        PerformLayout();
     }
 
     /// <summary>
@@ -271,30 +297,19 @@ public partial class MainFormResources : Form
 
         _splashForm?.SetProgress(96, "Detecting save slots...");
         PopulateSaveSlots();
+        if (_saveSlotCombo.Items.Count == 0) _foldersButton.Checked = true; // The folder has to be picked first
 
-        // Reveal the fully-rendered form once icon preloading finishes so the
-        // user never sees icons appear one by one. The preload runs against
-        // 128 px assets and takes about 1.5 s on a typical machine.
-        Shown += async (_, _) =>
+        // Item icons are read when a page first shows them, see IconManager.GetIcon.
+        Shown += (_, _) =>
         {
-            if (_iconPreloadTask != null)
-            {
-                _splashForm?.SetProgress(98, "Loading icons...");
-                try { await _iconPreloadTask; }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"Icon preload failed: {ex.Message}");
-                }
-            }
-
             // Mark fully ready just before the main window becomes visible.
             _splashForm?.SetProgress(100, "Ready");
 
             Opacity = 1;
 
-            // Move focus to the tab control so the toolbar combos don't
+            // Move focus to the navigation so the toolbar combos don't
             // appear with their text highlighted on startup.
-            _tabControl.Focus();
+            _navigation.FocusSelected();
 
             // Re-apply the icon AFTER the opacity change hack.
             // Setting Opacity from 0 to 1 removes WS_EX_LAYERED
@@ -315,8 +330,6 @@ public partial class MainFormResources : Form
                 _splashForm = null;
             }
 
-            // Non-blocking background update check after startup
-            _ = CheckForUpdateOnStartupAsync();
         };
     }
 
@@ -325,10 +338,10 @@ public partial class MainFormResources : Form
         BackColor = SystemColors.Control;
         DoubleBuffered = true;
         AutoScaleMode = AutoScaleMode.Font;
-        Text = $"{AppName} - Build {VerMajor}.{VerMinor}.{VerPatch} ({SuppGameRel})";
-        ClientSize = new Size(1200, 800);
+        Text = $"{AppName} - Build {VerMajor}.{VerMinor}.{VerPatch} ({SuppGameRel}) - upravená verze";
+        ClientSize = new Size(1280, 800);
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(800, 600);
+        MinimumSize = new Size(960, 600);
         FormClosing += OnFormClosing;
         ResizeBegin += (_, _) => SuspendLayout();
         ResizeEnd += (_, _) => { ResumeLayout(true); Refresh(); };
@@ -351,10 +364,11 @@ public partial class MainFormResources : Form
 
         // Add controls in proper z-order for WinForms docking engine.
         // Controls are processed in reverse z-order (last added = back = processed first).
-        // Order: TabControl (Fill, front) -> ToolStrip (Top) -> MenuStrip (Top) -> StatusStrip (Bottom, back)
+        // Order: TabControl (Fill, front) -> Navigation (Left) -> ToolStrips (Top) -> MenuStrip (Top) -> StatusStrip (Bottom, back)
         Controls.Add(_tabControl);
-        Controls.Add(_toolStrip2);
+        Controls.Add(_navigation);
         Controls.Add(_toolStrip);
+        Controls.Add(_toolStrip2);
         Controls.Add(_menuStrip);
         Controls.Add(_statusStrip);
         MainMenuStrip = _menuStrip;
@@ -435,11 +449,16 @@ public partial class MainFormResources : Form
         toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Refill All Stacks", null, OnToolsRefillAllStacks) { Enabled = false });
         toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Repair All Slots", null, OnToolsRepairAllSlots) { Enabled = false });
         toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Repair All Technology", null, OnToolsRepairAllTech) { Enabled = false });
+        toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Remove Leftover Base Teleports...", null, OnToolsLeftoverTeleports) { Enabled = false });
+        toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Missions...", null, OnToolsMissions) { Enabled = false });
+        toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Repaint Base...", null, OnToolsRepaintBase) { Enabled = false });
+        toolsMenu.DropDownItems.Add(new ToolStripMenuItem("One-Click Upgrade...", null, (_, _) => ShowUpgrade(null)) { Enabled = false });
+        toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Top Up Supplies...", null, OnToolsSupplies) { Enabled = false });
         _menuStrip.Items.Add(toolsMenu);
 
         // Language menu (between Tools and Help)
         _languageMenu = new ToolStripMenuItem("&Language");
-        foreach (var (_, tag) in LocalisationService.SupportedLanguages)
+        foreach (string tag in LocalisationService.UiOnlyLanguages.Concat(LocalisationService.SupportedLanguages.Values))
         {
             var langItem = new ToolStripMenuItem(tag);
             langItem.Click += OnLanguageSelected;
@@ -496,6 +515,21 @@ public partial class MainFormResources : Form
         _toolStrip2.Items.Add(new ToolStripSeparator());
         _toolStrip2.Items.Add(_loadButton);
         _toolStrip2.Items.Add(_saveButton);
+        _toolStrip2.Items.Add(_unsavedLabel);
+        _toolStrip2.Items.Add(_foldersButton);
+
+        // The save picker is used all the time, the folders almost never: keep them folded away.
+        foreach (var strip in new[] { _toolStrip, _toolStrip2 })
+        {
+            strip.GripStyle = ToolStripGripStyle.Hidden;
+            strip.Padding = new Padding(8, 6, 8, 6);
+        }
+        foreach (var button in new[] { _loadButton, _saveButton })
+            button.Padding = new Padding(10, 2, 10, 2);
+        _loadButton.Tag = ThemeApplicator.AccentItemTag;
+        _saveButton.Margin = new Padding(6, 1, 6, 2);
+        _toolStrip.Visible = false;
+        _foldersButton.CheckedChanged += (_, _) => _toolStrip.Visible = _foldersButton.Checked;
 
         _loadButton.Click += OnLoadSlot;
         _saveButton.Click += OnSave;
@@ -587,10 +621,40 @@ public partial class MainFormResources : Form
         _tabControl.TabPages.Add(CreateTab("Export Settings", _exportConfigPanel)); // 13
         _tabControl.TabPages.Add(CreateTab("Raw JSON Editor", _rawJsonPanel));      // 14
         _tabControl.TabPages.Add(CreateTab("Database Search", _databaseSearchPanel)); // 15
+        _tabControl.TabPages.Add(CreateTab("Overview", _overviewPanel));            // 16
 
         // When the user switches to the Raw JSON tab, sync all panel data to
         // the in-memory JsonObject first so the editor reflects current edits.
         _tabControl.SelectedIndexChanged += OnTabChanged;
+
+        // The pages are listed by topic at the left; their indices stay as created above.
+        // The characters are from the Windows icon font (Segoe Fluent Icons).
+        _navigation.AddPage(OverviewTab, (char)0xF246);
+        _navigation.AddGroup("nav.character");
+        _navigation.AddPage(0, (char)0xE77B);
+        _navigation.AddPage(1, (char)0xE821);
+        _navigation.AddPage(2, (char)0xE90F);
+        _navigation.AddPage(6, (char)0xEB51);
+        _navigation.AddGroup("nav.vehicles");
+        _navigation.AddPage(3, (char)0xE709);
+        _navigation.AddPage(4, (char)0xE7C1);
+        _navigation.AddPage(5, (char)0xE804);
+        _navigation.AddGroup("nav.world");
+        _navigation.AddPage(7, (char)0xE80F);
+        _navigation.AddPage(10, (char)0xE716);
+        _navigation.AddPage(11, (char)0xE8D6);
+        _navigation.AddGroup("nav.progress");
+        _navigation.AddPage(8, (char)0xE8F1);
+        _navigation.AddPage(9, (char)0xE73E);
+        _navigation.AddPage(12, (char)0xE734);
+        _navigation.AddGroup("nav.advanced");
+        _navigation.AddPage(15, (char)0xE721);
+        _navigation.AddPage(14, (char)0xE943);
+        _navigation.AddPage(13, (char)0xE713);
+        _navigation.PageSelected += index => _tabControl.SelectedIndex = index;
+        _tabControl.SelectedIndexChanged += (_, _) => _navigation.SelectPage(_tabControl.SelectedIndex);
+        _tabControl.SelectedIndex = OverviewTab;
+        _navigation.SelectPage(OverviewTab);
     }
 
     /// <summary>
@@ -612,6 +676,7 @@ public partial class MainFormResources : Form
             if (content == null) continue;
 
             var overlay = new NoSaveOverlay();
+            overlay.LoadRequested += OnLoadSlot;
             page.Controls.Add(overlay);
             overlay.BringToFront();
 
@@ -631,6 +696,10 @@ public partial class MainFormResources : Form
         bool locked = _currentSaveData == null;
         if (locked == _editorLocked) return;
         _editorLocked = locked;
+        // Only one button stands out: Load first, then Save.
+        _loadButton.Tag = locked ? ThemeApplicator.AccentItemTag : null;
+        _saveButton.Tag = locked ? null : ThemeApplicator.AccentItemTag;
+        _toolStrip2.Invalidate(true);
         foreach (var (panel, overlay, states) in _lockedTabs)
         {
             overlay.Visible = locked;
@@ -664,9 +733,11 @@ public partial class MainFormResources : Form
     {
         void Walk(Control control)
         {
-            control.Enabled = locked ? false : (states.TryGetValue(control, out bool original) ? original : true);
+            if (!locked) control.Enabled = !states.TryGetValue(control, out bool original) || original;
             foreach (Control child in control.Controls)
                 Walk(child);
+            // Children first: disabling a parent notifies every child that is still enabled.
+            if (locked) control.Enabled = false;
         }
         Walk(root);
     }
@@ -683,6 +754,20 @@ public partial class MainFormResources : Form
         int idx = _tabControl.SelectedIndex;
         if (idx < 0 || _currentSaveData == null) return;
 
+        const int rawJsonTabIdx = 14;
+        bool stayedOnJson = _prevTabIndex == rawJsonTabIdx && idx == rawJsonTabIdx;
+        if (_prevTabIndex == rawJsonTabIdx && idx != rawJsonTabIdx && _loadedTabIndices.Contains(rawJsonTabIdx)
+            && !_rawJsonPanel.CommitTextEdits())
+        {
+            if (MessageBox.Show(this, UiStrings.Get("raw_json.leave_invalid"), UiStrings.Get("raw_json.validation_error"),
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+            {
+                _tabControl.SelectedIndex = rawJsonTabIdx;
+                return;
+            }
+            _rawJsonPanel.RefreshTree(_currentSaveData); // Drops the invalid text.
+        }
+
         // Purge the Catalogue panel when navigating away from it. CataloguePanel is one of
         // the heaviest panels (DataGridViews with icon images + scaled icon bitmap cache)
 		// and it is safe to reload on demand via the deferred loading path below.
@@ -697,6 +782,18 @@ public partial class MainFormResources : Form
             _loadedTabIndices.Remove(catalogueTabIdx);
         }
         _prevTabIndex = idx;
+
+        // The overview sums up the other pages, so it is filled again on every visit.
+        if (idx == OverviewTab)
+        {
+            SyncForViewing();
+            _loadedTabIndices.Remove(idx);
+        }
+        else if (idx == 0 && _loadedTabIndices.Contains(0))
+        {
+            if (_loadedTabIndices.Contains(1)) _exosuitPanel.SaveData(_currentSaveData);
+            _mainStatsPanel.ShowSalvagedData(_currentSaveData);
+        }
 
         // Deferred panel loading: if this tab hasn't been loaded yet, load it now.
         // Hide the content panel before loading and show it after. Because the
@@ -730,11 +827,10 @@ public partial class MainFormResources : Form
 
         // Sync data to in-memory JSON and refresh tree when switching to Raw JSON tab
         // (but not during GoToJson navigation - the handler does this itself)
-        if (!_isGoToJsonNavigation
-            && _tabControl.SelectedTab?.Controls.Count > 0
-            && _tabControl.SelectedTab.Controls[0] == _rawJsonPanel)
+        if (!_isGoToJsonNavigation && !stayedOnJson
+            && GetTabContent(_tabControl.SelectedTab) == _rawJsonPanel)
         {
-            SyncAllPanelData();
+            SyncForViewing();
             _rawJsonPanel.RefreshTree(_currentSaveData);
         }
     }
@@ -892,6 +988,9 @@ public partial class MainFormResources : Form
             case 14: // Raw JSON Editor
                 _rawJsonPanel.LoadData(_currentSaveData);
                 break;
+            case OverviewTab:
+                _overviewPanel.LoadData(_currentSaveData, _database);
+                break;
         }
     }
 
@@ -924,6 +1023,50 @@ public partial class MainFormResources : Form
             _mainStatsPanel.SaveAccountData(_accountPanel.AccountData);
     }
 
+    /// <summary>
+    /// An edit in the JSON editor. The other pages still hold the state from before it, so they
+    /// are loaded again when opened instead of being written over the edit.
+    /// </summary>
+    private void OnRawJsonModified(object? sender, EventArgs e)
+    {
+        _loadedTabIndices.RemoveWhere(i => i is not (13 or 14));
+        OnPanelDataModified(sender, e);
+    }
+
+    /// <summary>False, with a message, when the JSON editor holds text that cannot be saved.</summary>
+    private bool CheckJsonText()
+    {
+        if (!_loadedTabIndices.Contains(14) || _rawJsonPanel.CommitTextEdits()) return true;
+        MessageBox.Show(this, UiStrings.Get("raw_json.save_invalid"), UiStrings.Get("raw_json.validation_error"),
+            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        return false;
+    }
+
+    /// <summary>Asks before another save replaces edits that were not saved.</summary>
+    private bool ConfirmDiscardEdits()
+    {
+        if (_currentSaveData == null) return true;
+        bool validText = !_loadedTabIndices.Contains(14) || _rawJsonPanel.CommitTextEdits();
+        SyncForViewing();
+        if (!_hasUnsavedChanges || (validText && !HasUnsavedEdits())) return true;
+        return MessageBox.Show(this, UiStrings.Get("dialog.discard_changes_msg"), UiStrings.Get("dialog.unsaved_changes"),
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+    }
+
+    /// <summary>
+    /// Writes the panels into the in-memory save so another page can show it. Some panels
+    /// report a change just by being written, so an untouched save is compared with its
+    /// saved state before it is marked as changed.
+    /// </summary>
+    private void SyncForViewing()
+    {
+        bool changedBefore = _hasUnsavedChanges;
+        SyncAllPanelData();
+        if (!changedBefore && _hasUnsavedChanges && _currentSaveData != null)
+            _hasUnsavedChanges = !_rawJsonPanel.SaveDataMatchesSavedBaseline(_currentSaveData)
+                || !_rawJsonPanel.AccountDataMatchesSavedBaseline(_accountPanel.AccountData);
+    }
+
     private static TabPage CreateTab(string text, Control content)
     {
         var page = new TabPage(text);
@@ -954,6 +1097,12 @@ public partial class MainFormResources : Form
                 Location = bounds.Location;
                 Size = bounds.Size;
             }
+        }
+        else if (Screen.PrimaryScreen is { } screen)
+        {
+            // First start: large enough to see a whole page, never larger than the screen.
+            var area = screen.WorkingArea;
+            Size = new Size(Math.Min(LogicalToDeviceUnits(1360), area.Width), Math.Min(LogicalToDeviceUnits(880), area.Height));
         }
 
         // Detect every OS default save directory (Steam/GOG profiles and Game Pass containers
@@ -1064,7 +1213,7 @@ public partial class MainFormResources : Form
             // Load items from JSON
             string jsonPath = Path.Combine(basePath, "Resources", "json");
             _splashForm?.SetProgress(5, "Loading item database...");
-            _database.LoadItemsFromJsonDirectory(jsonPath);
+            _itemsLoadTask.GetAwaiter().GetResult();
 
             // Populate corvette part category lookup for the optimizer
             _splashForm?.SetProgress(15, "Loading starship data...");
@@ -1126,14 +1275,6 @@ public partial class MainFormResources : Form
                 _iconManager = new IconManager(iconsPath);
                 CoordinateHelper.SetGlyphBasePath(iconsPath);
                 _mainStatsPanel.RefreshGlyphButtonImages();
-
-                // Start icon pre-loading immediately on a background thread.
-                // This allows icon images to load while the form continues
-                // initializing. The main window itself remains visible during
-                // startup, matching the previous behaviour.
-                var db = _database;
-                var iconMgr = _iconManager;
-                _iconPreloadTask = Task.Run(() => iconMgr.PreloadIcons(db));
             }
 
             // Pass item database and icons to inventory panels
@@ -2398,6 +2539,7 @@ public partial class MainFormResources : Form
 
     private void OnLoadSlot(object? sender, EventArgs e)
     {
+        if (!ConfirmDiscardEdits()) return;
         int slotIndex = _saveSlotCombo.SelectedIndex;
 
         // Xbox containers.index loading - use file combo to pick Auto vs Manual
@@ -2605,7 +2747,7 @@ public partial class MainFormResources : Form
     {
         if (_menuStrip.Items.Count > 0 && _menuStrip.Items[0] is ToolStripMenuItem fileMenu)
             foreach (ToolStripItem item in fileMenu.DropDownItems)
-                if (item is ToolStripMenuItem mi && (mi.Text?.StartsWith("&Save", StringComparison.Ordinal) == true || mi.Text?.StartsWith("Save", StringComparison.Ordinal) == true))
+                if (item is ToolStripMenuItem mi) // Not matched by text: labels are translated
                     mi.Enabled = true;
         if (_menuStrip.Items.Count > 1 && _menuStrip.Items[1] is ToolStripMenuItem editMenu)
             foreach (ToolStripItem item in editMenu.DropDownItems)
@@ -2619,6 +2761,7 @@ public partial class MainFormResources : Form
 
     private void OnLoadFile(object? sender, EventArgs e)
     {
+        if (!ConfirmDiscardEdits()) return;
         using var dialog = new OpenFileDialog
         {
             Filter = UiStrings.Get("dialog.open_save_filter"),
@@ -2631,21 +2774,65 @@ public partial class MainFormResources : Form
         }
     }
 
+    /// <summary>Largest number of changes listed before saving.</summary>
+    private const int MaxListedChanges = 500;
+
+    /// <summary>Whether the most recent <see cref="OnSave"/> call wrote the save.</summary>
+    private bool _lastSaveSucceeded;
+
+    /// <summary>
+    /// Shows what differs from the save on disk and asks whether to write it. Returns true
+    /// without asking when there is no save on disk to compare with (for example Save As).
+    /// </summary>
+    private bool ConfirmChanges()
+    {
+        JsonObject? onDisk = null;
+        if (_detectedPlatform == SaveFileManager.Platform.XboxGamePass && _xboxSavePath != null)
+        {
+            string? slotId = GetCurrentXboxSlotIdentifier();
+            if (slotId != null) onDisk = SaveFileManager.LoadXboxSave(_xboxSavePath, slotId);
+        }
+        else if (_ps4MemoryDatPath == null && File.Exists(_currentFilePath))
+        {
+            onDisk = SaveFileManager.LoadSaveFile(_currentFilePath);
+        }
+        if (onDisk == null || _currentSaveData == null) return true;
+
+        var changes = SaveSafetyLogic.Compare(onDisk, _currentSaveData, MaxListedChanges, out int total);
+        using var dialog = new ChangeReviewDialog(changes, total);
+        return dialog.ShowDialog(this) == DialogResult.OK;
+    }
+
     private void OnSave(object? sender, EventArgs e)
     {
+        _lastSaveSucceeded = false;
         if (_currentSaveData == null || _currentFilePath == null) return;
+
+        // The running game keeps the save in memory and would overwrite the edit.
+        if (_detectedPlatform is SaveFileManager.Platform.Steam or SaveFileManager.Platform.GOG
+                or SaveFileManager.Platform.XboxGamePass
+            && SaveSafetyLogic.IsGameRunning())
+        {
+            MessageBox.Show(this, UiStrings.Get("dialog.game_running"), UiStrings.Get("dialog.warning"),
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
 
         try
         {
             // Force any focused text field to lose focus, triggering its Leave handler
             // so that pending edits are committed before we sync panel data.
             this.ActiveControl = null;
+            if (!CheckJsonText()) return;
 
             // Ignore external-change events caused by our own writes.
             _externalIgnoreUntilUtc = DateTime.UtcNow.AddSeconds(5);
 
             // Sync all panel data to in-memory JsonObjects
             SyncAllPanelData();
+
+            if (!ConfirmChanges()) return;
+            _externalIgnoreUntilUtc = DateTime.UtcNow.AddSeconds(5);
 
             // Backup the save directory before writing (always, not just when changes detected)
             string backupRoot = "";
@@ -2660,8 +2847,9 @@ public partial class MainFormResources : Form
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"Backup failed: {ex.Message}");
-                    MessageBox.Show(this, $"Backup failed: {ex.Message}", "Debug",
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, UiStrings.Format("dialog.backup_failed", ex.Message),
+                        UiStrings.Get("dialog.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return; // Never write a save that could not be backed up
                 }
             }
 
@@ -2713,6 +2901,7 @@ public partial class MainFormResources : Form
                 _hasUnsavedChanges = false;
                 SnapshotExternalFileTimes();
                 _externalDiverged = false;
+                _lastSaveSucceeded = true;
                 MessageBox.Show(this, UiStrings.Get("dialog.save_success"), UiStrings.Get("dialog.success"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -2754,6 +2943,7 @@ public partial class MainFormResources : Form
                 _hasUnsavedChanges = false;
                 SnapshotExternalFileTimes();
                 _externalDiverged = false;
+                _lastSaveSucceeded = true;
                 MessageBox.Show(this, UiStrings.Get("dialog.save_success"), UiStrings.Get("dialog.success"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -2767,6 +2957,10 @@ public partial class MainFormResources : Form
             // Write save file to disk with platform-appropriate meta
             SaveFileManager.SaveToFile(_currentFilePath!, _currentSaveData,
                 compress: compress, writeMeta: true, platform: _detectedPlatform, slotIndex: metaSlotIdx);
+
+            // Read the file back: it must hold exactly what was meant to be written.
+            if (SaveFileManager.LoadSaveFile(_currentFilePath!).ToString() != _currentSaveData.ToString())
+                throw new IOException(UiStrings.Get("dialog.verify_failed"));
 
             // Write account data file to disk (if loaded).
             // accountdata.hg is always plain JSON with a null terminator - no LZ4 compression.
@@ -2793,6 +2987,7 @@ public partial class MainFormResources : Form
                 // Re-arm the watcher: wgs writes rotate the blob GUIDs, so the watched
                 // data path must be refreshed from the updated containers.index.
                 SetupExternalWatcher(null);
+                _lastSaveSucceeded = true;
                 MessageBox.Show(this, UiStrings.Get("dialog.save_success"), UiStrings.Get("dialog.success"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -2816,8 +3011,10 @@ public partial class MainFormResources : Form
 
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
+            string? previousPath = _currentFilePath;
             _currentFilePath = dialog.FileName;
             OnSave(sender, e);
+            if (!_lastSaveSucceeded) _currentFilePath = previousPath;
         }
     }
 
@@ -3042,6 +3239,7 @@ public partial class MainFormResources : Form
 
     private void OnImportJson(object? sender, EventArgs e)
     {
+        if (!ConfirmDiscardEdits()) return;
         using var dialog = new OpenFileDialog
         {
             Filter = UiStrings.Get("dialog.import_json_filter"),
@@ -3098,6 +3296,12 @@ public partial class MainFormResources : Form
                 // Mark all panels as loaded so SyncAllPanelData includes them on save
                 for (int i = 0; i <= 14; i++)
                     _loadedTabIndices.Add(i);
+                _loadedTabIndices.Remove(OverviewTab);
+                if (_tabControl.SelectedIndex == OverviewTab)
+                {
+                    LoadPanelForTab(OverviewTab);
+                    _loadedTabIndices.Add(OverviewTab);
+                }
 
                 _statusLabel.Text = UiStrings.Format("status.imported_json", Path.GetFileName(dialog.FileName));
             }
@@ -3114,76 +3318,173 @@ public partial class MainFormResources : Form
     private void OnToolsRechargeAllTech(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
+        SyncAllPanelData();
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
         int count = InventoryBulkActions.RechargeAllTechnology(playerState, _database);
         if (count > 0) _hasUnsavedChanges = true;
-        ReloadAllLoadedPanels();
+        ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.recharged_all_tech", count);
     }
 
     private void OnToolsRefillAllStacks(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
+        SyncAllPanelData();
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
         int count = InventoryBulkActions.RefillAllStacks(playerState, _database);
         if (count > 0) _hasUnsavedChanges = true;
-        ReloadAllLoadedPanels();
+        ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.refilled_all_stacks", count);
     }
 
     private void OnToolsRepairAllSlots(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
+        SyncAllPanelData();
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
         int count = InventoryBulkActions.RepairAllSlots(playerState, _database);
         if (count > 0) _hasUnsavedChanges = true;
-        ReloadAllLoadedPanels();
+        ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.repaired_all_slots", count);
+    }
+
+    private void OnToolsLeftoverTeleports(object? sender, EventArgs e)
+    {
+        if (_currentSaveData == null) return;
+        SyncForViewing();
+        var playerState = _currentSaveData.GetObject("PlayerStateData");
+        if (playerState == null) return;
+
+        var leftover = BaseTeleportLogic.FindLeftover(playerState);
+        if (leftover.Count == 0)
+        {
+            MessageBox.Show(this, UiStrings.Get("teleports.none"), UiStrings.Get("teleports.title"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        using var dialog = new LeftoverTeleportsDialog(leftover);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        int count = BaseTeleportLogic.Remove(playerState, dialog.Selected);
+        if (count == 0) return;
+        _hasUnsavedChanges = true;
+        ReloadLoadedPanels();
+        _statusLabel.Text = UiStrings.Format("status.removed_teleports", count);
+    }
+
+    private void OnToolsMissions(object? sender, EventArgs e)
+    {
+        if (_currentSaveData == null) return;
+        SyncForViewing();
+        if (_currentSaveData.GetObject("PlayerStateData") is not { } playerState) return;
+
+        using var dialog = new MissionsDialog(playerState);
+        dialog.ShowDialog(this);
+        ApplyToolChanges("status.missions_changed", dialog.ChangedCount);
+    }
+
+    private void OnToolsRepaintBase(object? sender, EventArgs e)
+    {
+        if (_currentSaveData == null) return;
+        SyncForViewing();
+        var bases = _currentSaveData.GetObject("PlayerStateData")?.GetArray("PersistentPlayerBases");
+        var paintable = Enumerable.Range(0, bases?.Length ?? 0).Select(i => bases!.Get(i)).OfType<JsonObject>()
+            .Where(b => BaseRepaintLogic.GetGroups(b).Count > 0).ToList();
+        if (paintable.Count == 0)
+        {
+            MessageBox.Show(this, UiStrings.Get("repaint.none"), UiStrings.Get("repaint.title"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        using var dialog = new BaseRepaintDialog(paintable);
+        dialog.ShowDialog(this);
+        ApplyToolChanges("status.parts_repainted", dialog.ChangedCount);
+    }
+
+    /// <summary>Opens the upgrade dialog. Null offers the character, multi-tool and ship together.</summary>
+    private void ShowUpgrade(UpgradeTarget? target)
+    {
+        if (_currentSaveData == null) return;
+        SyncForViewing();
+        if (_currentSaveData.GetObject("PlayerStateData") is not { } playerState) return;
+        using var dialog = new UpgradeDialog(playerState, _database, target);
+        dialog.ShowDialog(this);
+        ApplyToolChanges("status.upgraded", dialog.ChangedCount);
+    }
+
+    private void OnToolsSupplies(object? sender, EventArgs e)
+    {
+        if (_currentSaveData == null) return;
+        SyncForViewing();
+        if (_currentSaveData.GetObject("PlayerStateData") is not { } playerState) return;
+        using var dialog = new SuppliesDialog(playerState, _database);
+        dialog.ShowDialog(this);
+        ApplyToolChanges("status.supplies", dialog.ChangedCount);
+    }
+
+    /// <summary>Asks for the amount of Salvaged Data (from buried technology) and puts it into the exosuit.</summary>
+    private void ChangeSalvagedData()
+    {
+        if (_currentSaveData == null) return;
+        SyncForViewing();
+        if (_currentSaveData.GetObject("PlayerStateData") is not { } playerState) return;
+        int before = SuppliesLogic.Count(playerState, SuppliesLogic.SalvagedData);
+        if (PromptDialog.AskNumber(this, UiStrings.Get("salvaged.title"), UiStrings.Get("salvaged.text"), before, 3000) is not { } wanted || wanted == before) return;
+        int reached = SuppliesLogic.SetTotal(playerState, SuppliesLogic.SalvagedData, wanted, _database);
+        if (reached != before)
+        {
+            _hasUnsavedChanges = true;
+            ReloadLoadedPanels();
+            _statusLabel.Text = UiStrings.Format("status.salvaged", reached);
+        }
+        if (reached < wanted)
+            MessageBox.Show(this, UiStrings.Format("salvaged.full", reached), UiStrings.Get("salvaged.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void ApplyToolChanges(string statusKey, int count)
+    {
+        if (count == 0) return;
+        _hasUnsavedChanges = true;
+        // The pages still hold the state from before the change, so they must not be written back.
+        ReloadLoadedPanels();
+        _statusLabel.Text = UiStrings.Format(statusKey, count);
     }
 
     private void OnToolsRepairAllTech(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
+        SyncAllPanelData();
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
         int count = InventoryBulkActions.RepairAllTechnology(playerState, _database);
         if (count > 0) _hasUnsavedChanges = true;
-        ReloadAllLoadedPanels();
+        ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.repaired_all_tech", count);
     }
 
     /// <summary>
-    /// Reloads all currently loaded inventory panels so they reflect bulk changes
-    /// made directly to the underlying JSON data by tools menu actions.
-    /// Only reloads panels that have already been loaded (deferred tabs are skipped).
+    /// Shows a change made directly in the JSON data on the pages that are already loaded.
+    /// The pages must be written with SyncAllPanelData before the change, not after it:
+    /// their old state would undo the change.
     /// </summary>
-    private void ReloadAllLoadedPanels()
+    private void ReloadLoadedPanels()
     {
         if (_currentSaveData == null) return;
+        foreach (int tab in new[] { 0, 1, 2, 3, 4, 5, 7, 8, 9, OverviewTab })
+            if (_loadedTabIndices.Contains(tab)) LoadPanelForTab(tab);
 
-        // Flush pending panel edits into the JSON before the panels are reloaded.
-        SyncAllPanelData();
-
-        // Reload inventory panels that may display modified data.
-        // Panels that haven't been opened yet (not in _loadedTabIndices) will
-        // pick up the changes when first loaded from the (already modified) JSON.
-        if (_loadedTabIndices.Contains(1)) _exosuitPanel.LoadData(_currentSaveData);
-        if (_loadedTabIndices.Contains(2)) _multitoolPanel.LoadData(_currentSaveData);
-        if (_loadedTabIndices.Contains(3)) _shipPanel.LoadData(_currentSaveData);
-        if (_loadedTabIndices.Contains(4)) _fleetPanel.LoadData(_currentSaveData);
-        if (_loadedTabIndices.Contains(5)) _vehiclePanel.LoadData(_currentSaveData);
-        if (_loadedTabIndices.Contains(7)) _basePanel.LoadData(_currentSaveData);
-
-        // Tell the Raw JSON Editor that the underlying data has changed so its
-        // cached diff is discarded and "Show Changes" recomputes on next click.
-        if (_loadedTabIndices.Contains(14)) _rawJsonPanel.NotifyDataChanged();
+        if (!_loadedTabIndices.Contains(14)) return;
+        _rawJsonPanel.NotifyDataChanged();
+        if (_tabControl.SelectedIndex == 14) _rawJsonPanel.RefreshTree(_currentSaveData);
     }
 
     /// <summary>
@@ -3237,7 +3538,7 @@ public partial class MainFormResources : Form
         // Load UI string tables for the selected language (always loads English fallback)
         UiStrings.Load(tag);
 
-        bool loaded = _localisationService.LoadLanguage(tag);
+        bool loaded = _localisationService.LoadLanguage(LocalisationService.GameLanguageFor(tag));
         if (loaded)
         {
             _database.ApplyLocalisation(_localisationService);
@@ -3320,7 +3621,7 @@ public partial class MainFormResources : Form
             {
                 await Task.Run(() =>
                 {
-                    loaded = _localisationService.LoadLanguage(tag);
+                    loaded = _localisationService.LoadLanguage(LocalisationService.GameLanguageFor(tag));
                     if (!loaded)
                     {
                         _localisationService.LoadLanguage(null);
@@ -3486,7 +3787,9 @@ public partial class MainFormResources : Form
     /// Menu accelerator keys (e.g. <c>&amp;File</c>) are included in the
     /// translated strings so they remain functional across languages.
     /// </summary>
-    private void ApplyUiLocalisation()
+    private void ApplyUiLocalisation() => DpiScaling.RunSuspended(this, ApplyUiTexts);
+
+    private void ApplyUiTexts()
     {
         // ---- Main Menus ----
         // Menu items are identified by their position, which is stable.
@@ -3524,7 +3827,7 @@ public partial class MainFormResources : Form
             if (_menuStrip.Items[2] is ToolStripMenuItem toolsMenu)
             {
                 toolsMenu.Text = UiStrings.Get("menu.tools");
-                if (toolsMenu.DropDownItems.Count >= 7)
+                if (toolsMenu.DropDownItems.Count >= 12)
                 {
                     toolsMenu.DropDownItems[0].Text = UiStrings.Get("menu.tools.export_json");
                     toolsMenu.DropDownItems[1].Text = UiStrings.Get("menu.tools.import_json");
@@ -3533,6 +3836,11 @@ public partial class MainFormResources : Form
                     toolsMenu.DropDownItems[4].Text = UiStrings.Get("menu.tools.refill_all_stacks");
                     toolsMenu.DropDownItems[5].Text = UiStrings.Get("menu.tools.repair_all_slots");
                     toolsMenu.DropDownItems[6].Text = UiStrings.Get("menu.tools.repair_all_tech");
+                    toolsMenu.DropDownItems[7].Text = UiStrings.Get("menu.tools.leftover_teleports");
+                    toolsMenu.DropDownItems[8].Text = UiStrings.Get("menu.tools.missions");
+                    toolsMenu.DropDownItems[9].Text = UiStrings.Get("menu.tools.repaint_base");
+                    toolsMenu.DropDownItems[10].Text = UiStrings.Get("menu.tools.upgrade");
+                    toolsMenu.DropDownItems[11].Text = UiStrings.Get("menu.tools.supplies");
                 }
             }
             // Language (use stored field reference, BCP 47 tags stay as-is)
@@ -3575,6 +3883,9 @@ public partial class MainFormResources : Form
             _toolStrip2.Items[2].Text = UiStrings.Get("toolbar.file");
             _loadButton.Text = UiStrings.Get("toolbar.load");
             _saveButton.Text = UiStrings.Get("toolbar.save");
+            _unsavedLabel.Text = UiStrings.Get("toolbar.unsaved");
+            _foldersButton.Text = UiStrings.Get("toolbar.folders");
+            _foldersButton.ToolTipText = UiStrings.Get("toolbar.folders_tip");
         }
 
         // ---- Tab pages ----
@@ -3584,12 +3895,14 @@ public partial class MainFormResources : Form
             "tab.fleet", "tab.exocraft", "tab.companions", "tab.bases_storage",
             "tab.discoveries", "tab.milestones", "tab.settlements", "tab.bytebeats",
             "tab.account_rewards", "tab.export_settings", "tab.raw_json_editor",
-            "tab.database_search"
+            "tab.database_search", "tab.overview"
         };
         for (int i = 0; i < _tabControl.TabCount && i < tabKeys.Length; i++)
         {
             _tabControl.TabPages[i].Text = UiStrings.Get(tabKeys[i]);
+            _navigation.SetPageText(i, _tabControl.TabPages[i].Text);
         }
+        _navigation.RefreshLocalisation();
 
         // ---- Status bar ----
         if (_totalDatabaseItems > 0)
@@ -3613,6 +3926,7 @@ public partial class MainFormResources : Form
         _vehiclePanel.ApplyUiLocalisation();
         _multitoolPanel.ApplyUiLocalisation();
         _shipPanel.ApplyUiLocalisation();
+        _overviewPanel.ApplyUiLocalisation();
 
         // ---- No-save overlay messages ----
         foreach (var (_, overlay, _) in _lockedTabs)
@@ -3664,28 +3978,6 @@ public partial class MainFormResources : Form
         new(int.Parse(VerMajor, System.Globalization.CultureInfo.InvariantCulture), int.Parse(VerMinor, System.Globalization.CultureInfo.InvariantCulture), int.Parse(VerPatch, System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
-    /// Silent background update check that runs after the form is shown.
-    /// Shows a prompt only when a newer version is available.
-    /// </summary>
-    private async Task CheckForUpdateOnStartupAsync()
-    {
-        try
-        {
-            // Small delay so the UI is fully interactive before the network call
-            await Task.Delay(2000).ConfigureAwait(true);
-
-            var update = await UpdateService.CheckForUpdateAsync(CurrentAppVersion)
-                                            .ConfigureAwait(true);
-            if (update != null)
-                PromptUserForUpdate(update);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Startup update check failed: {ex.Message}");
-        }
-    }
-
-    /// <summary>
     /// Manual update check triggered from Help -> Check for Updates.
     /// Shows feedback even when no update is available.
     /// </summary>
@@ -3698,7 +3990,11 @@ public partial class MainFormResources : Form
                                             .ConfigureAwait(true);
             if (update != null)
             {
-                PromptUserForUpdate(update);
+                // The official package would replace this modified build, so only point to it.
+                _statusLabel.Text = UiStrings.Get("update.available");
+                if (MessageBox.Show(this, UiStrings.Get("update.upstream_available"), UiStrings.Get("update.title"),
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                    Process.Start(new ProcessStartInfo(ReleaseNotesUrl) { UseShellExecute = true });
             }
             else
             {
@@ -4120,6 +4416,7 @@ public partial class MainFormResources : Form
         bool changesExist = _hasUnsavedChanges
             && _currentSaveData != null
             && (!_rawJsonPanel.SaveDataMatchesSavedBaseline(_currentSaveData)
+                || (_loadedTabIndices.Contains(14) && !_rawJsonPanel.CommitTextEdits())
                 || !_rawJsonPanel.AccountDataMatchesSavedBaseline(_accountPanel.AccountData));
         if (changesExist)
         {
@@ -4132,6 +4429,13 @@ public partial class MainFormResources : Form
             if (result == DialogResult.Yes)
             {
                 OnSave(this, EventArgs.Empty);
+                if (!_lastSaveSucceeded)
+                {
+                    // Keep the edits: the save was blocked, cancelled or failed.
+                    SetupExternalWatcher(_currentFilePath);
+                    e.Cancel = true;
+                    return;
+                }
             }
             else if (result == DialogResult.Cancel)
             {

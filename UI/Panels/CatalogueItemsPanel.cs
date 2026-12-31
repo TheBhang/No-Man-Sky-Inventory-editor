@@ -228,6 +228,8 @@ internal sealed class CatalogueItemsPanel : UserControl
 		};
 		_importButton.Click += (_, _) => ImportKnown();
 
+		_grid.CellFormatting += OnIconFormatting;
+
 		var buttonFlow = new FlowLayoutPanel
 		{
 			Dock = DockStyle.Fill,
@@ -270,11 +272,7 @@ internal sealed class CatalogueItemsPanel : UserControl
 	{
 		_iconManager = iconManager;
 		if (_catalog == null) return;
-		foreach (DataGridViewRow row in _grid.Rows)
-		{
-			if (row.Tag is not CatalogueItemEntry entry) continue;
-			row.Cells["Icon"].Value = GetIcon(entry.Id) ?? PlaceholderIcon;
-		}
+		_grid.InvalidateColumn(_grid.Columns["Icon"]!.Index);
 	}
 
 	/// <summary>Loads a built catalog into the list.</summary>
@@ -306,7 +304,7 @@ internal sealed class CatalogueItemsPanel : UserControl
 				var row = new DataGridViewRow();
 				row.CreateCells(
 					_grid,
-					GetIcon(entry.Id) ?? PlaceholderIcon,
+					PlaceholderIcon, // The picture is read when the row is drawn
 					entry.Name,
 					entry.Id,
 					entry.Category,
@@ -686,6 +684,14 @@ internal sealed class CatalogueItemsPanel : UserControl
 			font ?? _grid.Font,
 			new Size(int.MaxValue, int.MaxValue),
 			TextFormatFlags.NoPadding).Width;
+
+	/// <summary>Reads icons only for the rows on screen; the lists have thousands of items.</summary>
+	private void OnIconFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+	{
+		if (e.RowIndex < 0 || _grid.Columns[e.ColumnIndex].Name != "Icon") return;
+		if (_grid.Rows[e.RowIndex].Tag is CatalogueItemEntry entry && GetIcon(entry.Id) is { } icon)
+			e.Value = icon;
+	}
 
 	private Image? GetIcon(string itemId)
 	{

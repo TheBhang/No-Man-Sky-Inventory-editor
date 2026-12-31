@@ -39,7 +39,9 @@ public static class FontManager
     public static Font CreateFont(float size, FontStyle style = FontStyle.Regular)
     {
         EnsureInitialized();
-        var family = _nmsFont ?? Control.DefaultFont.FontFamily;
+        // The embedded font has no Czech letters such as "ý", so Czech uses the system font.
+        bool useSystemFont = _nmsFont == null || NMSE.Config.AppConfig.Instance.Language == "cs-CZ";
+        var family = useSystemFont ? Control.DefaultFont.FontFamily : _nmsFont!;
         return new Font(family, size, style);
     }
 

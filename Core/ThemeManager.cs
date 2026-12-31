@@ -11,7 +11,7 @@ internal static class ThemeManager
 	/// <summary>
 	/// The currently active theme.
 	/// </summary>
-	internal static AppTheme Current { get; private set; } = AppTheme.Light;
+	internal static AppTheme Current { get; private set; } = AppTheme.System;
 
 	/// <summary>
 	/// Resolves the effective theme, expanding <see cref="AppTheme.System"/> to either
@@ -41,7 +41,7 @@ internal static class ThemeManager
 
     /// <summary>
     /// Applies the theme saved in the application configuration. If no valid
-    /// theme has been saved, the existing default (Light) is retained.
+    /// theme has been saved, the existing default (System) is retained.
     /// </summary>
     internal static void ApplySavedTheme()
     {

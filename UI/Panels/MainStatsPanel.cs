@@ -57,6 +57,16 @@ public partial class MainStatsPanel : UserControl
     /// <summary>Raised whenever the user modifies a player stat or game-state field.</summary>
     public event EventHandler? DataModified;
 
+    /// <summary>Raised when the user wants to change the amount of Salvaged Data.</summary>
+    internal event EventHandler? SalvagedDataRequested;
+
+    /// <summary>Shows how much Salvaged Data (from buried technology) the exosuit carries.</summary>
+    internal void ShowSalvagedData(JsonObject saveData)
+    {
+        if (saveData.GetObject("PlayerStateData") is { } playerState)
+            _salvagedField.Text = SuppliesLogic.Count(playerState, SuppliesLogic.SalvagedData).ToString(System.Globalization.CultureInfo.CurrentCulture);
+    }
+
     private void RaiseDataModified()
     {
         if (!_loading)
@@ -178,6 +188,7 @@ public partial class MainStatsPanel : UserControl
             if (playerState == null) return;
 
             _hotkeysPanel.LoadData(playerState);
+            ShowSalvagedData(saveData);
 
             // Player stats - store raw values (only write back if user changed them)
             _rawStatValues = new Dictionary<string, decimal>
@@ -884,8 +895,14 @@ public partial class MainStatsPanel : UserControl
         {
             int warpsToNext = (int)(_warpsToNextBattleField.NumericValue ?? 0);
             int totalWarps = ReadTotalWarps(playerState);
+            // An overdue battle also shows 0, so write only when the shown number was edited.
+            int stored = 0;
+            try { stored = playerState.GetInt("WarpsLastSpaceBattle"); } catch { }
+            int shown = Math.Max(0, CoordinateHelper.SpaceBattleIntervalWarps - (totalWarps - stored));
+            if (_warpsToNextBattleField.Maximum is { } max) shown = Math.Min((int)max, shown);
             int warpsLastBattle = totalWarps - CoordinateHelper.SpaceBattleIntervalWarps + warpsToNext;
-            playerState.Set("WarpsLastSpaceBattle", Math.Max(0, warpsLastBattle));
+            if (warpsToNext != shown)
+                playerState.Set("WarpsLastSpaceBattle", Math.Max(0, warpsLastBattle));
         }
         catch { }
 
@@ -1595,6 +1612,8 @@ public partial class MainStatsPanel : UserControl
         _unitsLabel.Text = UiStrings.Get("player.units");
         _nanitesLabel.Text = UiStrings.Get("player.nanites");
         _quicksilverLabel.Text = UiStrings.Get("player.quicksilver");
+        _salvagedLabel.Text = UiStrings.Get("player.salvaged");
+        _salvagedBtn.Text = UiStrings.Get("overview.change_salvaged");
 
         // Save info labels
         _saveNameLabel.Text = UiStrings.Get("player.save_name");

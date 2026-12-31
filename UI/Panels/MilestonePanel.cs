@@ -200,26 +200,29 @@ public partial class MilestonePanel : UserControl
         page.Controls.Add(split);
         _otherCategoryList = list;
 
-        foreach (string sectionKey in MilestoneCatalog.GetSections(MilestoneTab.OtherStats))
+        var sections = MilestoneCatalog.GetSections(MilestoneTab.OtherStats).ToList();
+        int initialIndex = requestedSection != null ? Math.Max(0, sections.IndexOf(requestedSection)) : 0;
+        foreach (string sectionKey in sections)
         {
             _otherCategoryKeys.Add(sectionKey);
             list.Items.Add(UiStrings.Get(sectionKey));
 
             Panel categoryPanel = BuildOtherCategoryPanel(sectionKey);
             categoryPanel.Dock = DockStyle.Fill;
-            categoryPanel.Visible = false;
+            // Making a hidden panel visible creates its native windows at once, long before the
+            // page is opened. So only the others are hidden and the first one stays as created.
+            if (_otherCategoryKeys.Count - 1 != initialIndex) categoryPanel.Visible = false;
             content.Controls.Add(categoryPanel);
             _otherCategoryPanels[sectionKey] = categoryPanel;
         }
 
-        list.SelectedIndexChanged += OnOtherCategorySelected;
-        int index = requestedSection != null ? _otherCategoryKeys.IndexOf(requestedSection) : 0;
-        if (index < 0) index = 0;
         if (list.Items.Count > 0)
         {
-            list.SelectedIndex = index;
-            ShowOtherCategory(_otherCategoryKeys[index]);
+            list.SelectedIndex = initialIndex;
+            _currentOtherSection = _otherCategoryKeys[initialIndex];
+            _otherCategoryPanels[_currentOtherSection].BringToFront();
         }
+        list.SelectedIndexChanged += OnOtherCategorySelected;
     }
 
     private void OnOtherCategorySelected(object? sender, EventArgs e)

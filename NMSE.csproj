@@ -36,10 +36,9 @@
 		     dynamic control creation).  Suppress the SDK error to allow trimming. -->
 		<_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
 
-		<!-- Tiered PGO enables profile-guided optimization in the JIT, improving
-		     steady-state performance for development builds (dotnet run).
-		     Has no effect on the AOT-published binary. -->
-		<TieredPGO>true</TieredPGO>
+		<!-- Tiered PGO is off: collecting the profile slows down the start, and the
+		     editor has no long computations that would earn it back. -->
+		<TieredPGO>false</TieredPGO>
 
 		<!-- Version is read from version.json at build time by the GenerateBuildInfo target -->
 	</PropertyGroup>

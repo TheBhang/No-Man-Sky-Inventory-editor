@@ -1,3 +1,4 @@
+using NMSE.UI.Dialogs;
 using NMSE.Core;
 using NMSE.Core.Utilities;
 using NMSE.Data;
@@ -46,6 +47,7 @@ public partial class MultitoolPanel : UserControl
 
     public void SetIconManager(IconManager? iconManager)
     {
+        _iconManager = iconManager;
         _storeGrid.SetIconManager(iconManager);
     }
 
@@ -73,6 +75,7 @@ public partial class MultitoolPanel : UserControl
         _miningLabel.Text = UiStrings.Get("multitool.mining");
         _scanLabel.Text = UiStrings.Get("multitool.scan");
         _generateSeedBtn.Text = UiStrings.Get("common.generate");
+        _galleryBtn.Text = UiStrings.Get("gallery.button");
         _deleteBtn.Text = UiStrings.Get("multitool.delete");
         _exportBtn.Text = UiStrings.Get("multitool.export");
         _importBtn.Text = UiStrings.Get("multitool.import");
@@ -795,6 +798,50 @@ public partial class MultitoolPanel : UserControl
             return;
         }
         _toolSize.SelectedIndex = isLarge.Value ? 0 : 1;
+    }
+
+    private IconManager? _iconManager;
+
+    /// <summary>Lets the user pick a look from pictures; the save changes only when it is saved.</summary>
+    private void OnGalleryClicked(object? sender, EventArgs e)
+    {
+        if (_loadedToolIndex < 0) return;
+        var tiles = AppearanceGalleryDialog.BuildTiles(
+            AppearancePresets.All.Where(p => p.Kind == AppearancePresets.Multitool),
+            p => MultitoolLogic.GetLocalisedToolTypeName(AppearancePresets.ToolTypeName(p)), _database, _iconManager);
+        using var dialog = new AppearanceGalleryDialog(UiStrings.Get("gallery.title_multitool"), UiStrings.Get("gallery.hint_multitool"), tiles, Favourites());
+        if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+        if (dialog.SelectedFavourite != null) ApplyFavourite(dialog.SelectedFavourite);
+        else if (dialog.Selected != null) ApplyAppearance(dialog.Selected);
+    }
+
+    private FavouriteSource? Favourites() => !AppearanceGalleryDialog.TryOpenFavourites(this, out var looks) ? null : new FavouriteSource(looks,
+        AppearancePresets.Multitool,
+        look => MultitoolLogic.ToolTypes.Any(t => t.Name == look.TypeName),
+        name =>
+        {
+            int type = GetSelectedToolTypeIndex();
+            if (type < 0 || SeedHelper.NormalizeSeed(_toolSeed.Text) is not { } seed) return null;
+            bool? large = _toolSize.SelectedIndex < 0 ? null : _toolSize.SelectedIndex == 0;
+            return new FavouriteLook(name, AppearancePresets.Multitool, MultitoolLogic.ToolTypes[type].Filename, seed, MultitoolLogic.ToolTypes[type].Name, large);
+        },
+        look => MultitoolLogic.GetLocalisedToolTypeName(look.TypeName));
+
+    private void ApplyFavourite(FavouriteLook look)
+    {
+        SelectToolTypeByIndex(Array.FindIndex(MultitoolLogic.ToolTypes, t => t.Name == look.TypeName));
+        SetToolSizeFromIsLarge(look.IsLarge);
+        _toolSeed.Text = look.Seed;
+        DataModified?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Puts the look into the page's fields. Name, class, slots and technology stay as they are.</summary>
+    private void ApplyAppearance(AppearancePreset preset)
+    {
+        string typeName = AppearancePresets.ToolTypeName(preset);
+        SelectToolTypeByIndex(Array.FindIndex(MultitoolLogic.ToolTypes, t => t.Name == typeName));
+        _toolSeed.Text = preset.Seed;
+        DataModified?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnToolTypeChanged(object? sender, EventArgs e)

@@ -491,8 +491,13 @@ public partial class InventoryGridPanel : UserControl
         }
     }
 
-    public InventoryGridPanel()
+    /// <param name="sortingEnabled">
+    /// Whether the sort controls are shown. Turning them on later makes Windows Forms create
+    /// the native windows of the whole grid at once, long before the page is opened.
+    /// </param>
+    public InventoryGridPanel(bool sortingEnabled = false)
     {
+        _sortingEnabled = sortingEnabled;
         InitializeComponent();
         SetupLayout();
         PopulateSortModeOptions();
@@ -5042,7 +5047,7 @@ public partial class InventoryGridPanel : UserControl
             {
                 Color bg;
                 if (IsSupercharged)
-                    bg = _isSelected ? Color.FromArgb(180, 160, 60) : Color.Gold;
+                    bg = _isSelected ? Color.FromArgb(180, 160, 60) : Color.FromArgb(150, 114, 24);
                 else if (_isSelected)
                     bg = Color.FromArgb(70, 100, 160);
                 else
@@ -5068,7 +5073,7 @@ public partial class InventoryGridPanel : UserControl
             // Set background color by item type
             Color baseColor;
             if (IsSupercharged)
-                baseColor = Color.Gold;
+                baseColor = Color.FromArgb(150, 114, 24);
             else if (_isSelected)
                 baseColor = Color.FromArgb(80, 120, 200);
             else if (ItemType.Contains("technology", StringComparison.OrdinalIgnoreCase))

@@ -364,7 +364,8 @@ internal class BasesSubPanel : UserControl
         };
         contentSplit.SplitterMoved += (_, _) =>
         {
-            AppConfig.Instance.BaseListWidth = contentSplit.SplitterDistance;
+            if (splitInitialised) // Layout moves the splitter too, before the saved width is applied
+                AppConfig.Instance.BaseListWidth = contentSplit.SplitterDistance;
         };
 
         // --- Left column: filter, base list + reorder arrows ---
@@ -680,6 +681,9 @@ internal class BasesSubPanel : UserControl
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; _baseName.Parent?.Focus(); }
         };
         _nameLabel = AddRow(rightLayout, UiStrings.Get("base.name_label"), _baseName, row); row++;
+        // The wide button rows below would otherwise squeeze these fields to nothing in a narrow window.
+        foreach (var field in new Control[] { _npcSelector, _npcRaceCombo, seedPanel, _summonWorkerBtn, _baseName })
+            field.MinimumSize = new Size(260, 0);
 
         // Buttons panel row 1: Export / Import / Move Base Computer
         var buttonPanel = new FlowLayoutPanel
@@ -778,7 +782,7 @@ internal class BasesSubPanel : UserControl
     private static void ApplyBaseListWidth(SplitContainer split)
     {
         int max = Math.Max(split.Panel1MinSize,
-            split.Width - split.Panel2MinSize - split.SplitterWidth);
+            Math.Min(split.Width * 2 / 5, split.Width - split.Panel2MinSize - split.SplitterWidth));
         int width = Math.Clamp(AppConfig.Instance.BaseListWidth, split.Panel1MinSize, max);
         try
         {
@@ -1999,6 +2003,8 @@ internal class BasesSubPanel : UserControl
         };
         _objectsLabels.Add((locKey, label));
         panel.Controls.Add(label, 0, row);
+        // Without a minimum the layout collapses the field to a line nobody can see.
+        field.MinimumSize = new Size(field.Width, 0);
         panel.Controls.Add(field, 1, row);
         panel.SetColumnSpan(field, 6);
     }
@@ -3325,11 +3331,10 @@ internal class ChestsSubPanel : UserControl
         {
             _chestNames[i] = "";
 
-            _chestGrids[i] = new InventoryGridPanel { Dock = DockStyle.Fill };
+            _chestGrids[i] = new InventoryGridPanel(sortingEnabled: true) { Dock = DockStyle.Fill };
             _chestGrids[i].SetIsStorageInventory(true);
             _chestGrids[i].SetIsChestInventory(true);
             _chestGrids[i].SetIsCargoInventory(true);
-            _chestGrids[i].SetSortingEnabled(true);
             _chestGrids[i].SetInventoryGroup("Chest");
 
             // Container panel with name row + warning label above the inventory grid
@@ -3991,132 +3996,3 @@ internal class StorageSubPanel : UserControl
     }
 }
 
-/// <summary>
-/// A TabControl subclass that eliminates flicker when switching between
-/// already-populated tab pages.  Painting is completely suppressed while
-/// the control transitions from one tab page to another (Selecting ->
-/// Selected), then a single full repaint is forced so the new page
-/// appears atomically.
-///
-/// Also provides owner-drawn tab headers so the selected tab gets a
-/// distinctive background colour while unselected tabs use the system
-/// default.  Uses <see cref="TextRenderer.DrawText(IDeviceContext, string, Font, Rectangle, Color, TextFormatFlags)"/>
-/// with <see cref="TextFormatFlags.NoPrefix"/> so ampersand characters
-/// in tab text are rendered literally instead of being treated as
-/// mnemonic prefixes.
-///
-/// Cross-platform approach: hides the control during the tab switch
-/// and shows it after, so no intermediate paint occurs.
-/// </summary>
-internal class DoubleBufferedTabControl : TabControl
-{
-    private bool _subscribed;
-
-    private const int WM_ERASEBKGND = 0x0014;
-
-    public DoubleBufferedTabControl()
-    {
-        SetStyle(
-            ControlStyles.OptimizedDoubleBuffer |
-            ControlStyles.AllPaintingInWmPaint,
-            true);
-
-        DrawMode = TabDrawMode.OwnerDrawFixed;
-        DrawItem += OnDrawTabItem;
-        HandleCreated += OnHandleCreated;
-        HandleDestroyed += OnHandleDestroyed;
-    }
-
-    protected override void WndProc(ref Message m)
-    {
-        if (m.Msg == WM_ERASEBKGND)
-        {
-            var p = ThemeManager.Effective == AppTheme.Dark
-                ? ThemeColors.Dark
-                : ThemeColors.Light;
-            using var g = Graphics.FromHdc(m.WParam);
-            g.Clear(p.Background);
-            m.Result = (IntPtr)1;
-            return;
-        }
-        base.WndProc(ref m);
-    }
-
-    private void OnHandleCreated(object? sender, EventArgs e)
-    {
-        if (_subscribed) return;
-        ThemeManager.ThemeChanged += OnThemeChanged;
-        _subscribed = true;
-    }
-
-    private void OnHandleDestroyed(object? sender, EventArgs e)
-    {
-        if (!_subscribed) return;
-        ThemeManager.ThemeChanged -= OnThemeChanged;
-        _subscribed = false;
-    }
-
-    private void OnThemeChanged() => Invalidate();
-
-    /// <summary>Freeze painting just before the tab switch begins.</summary>
-    protected override void OnSelecting(TabControlCancelEventArgs e)
-    {
-        SuspendLayout();
-        base.OnSelecting(e);
-    }
-
-    /// <summary>Re-enable painting after the switch and force one full repaint.</summary>
-    protected override void OnSelected(TabControlEventArgs e)
-    {
-        base.OnSelected(e);
-        ResumeLayout(true);
-        Invalidate(true);
-        Update();
-    }
-
-    private void OnDrawTabItem(object? sender, DrawItemEventArgs e)
-    {
-        bool isSelected = (e.Index == SelectedIndex);
-        var bounds = GetTabRect(e.Index);
-        var page = TabPages[e.Index];
-
-        var p = ThemeManager.Effective == AppTheme.Dark
-            ? ThemeColors.Dark
-            : ThemeColors.Light;
-
-        Color backColor = isSelected ? p.TabSelectedBackground : p.TabBackground;
-        using (var brush = new SolidBrush(backColor))
-            e.Graphics.FillRectangle(brush, bounds);
-
-        if (ThemeManager.Effective == AppTheme.Dark && !isSelected)
-        {
-            using var pen = new Pen(p.MenuBorder);
-            e.Graphics.DrawLine(pen, bounds.Right - 1, bounds.Top + 4,
-                bounds.Right - 1, bounds.Bottom - 4);
-        }
-
-        var textColor = page.ForeColor == Color.Empty
-            ? p.TabForeground
-            : page.ForeColor;
-        var font = page.Font ?? Font;
-        TextRenderer.DrawText(
-            e.Graphics,
-            page.Text,
-            font,
-            bounds,
-            textColor,
-            TextFormatFlags.HorizontalCenter |
-            TextFormatFlags.VerticalCenter |
-            TextFormatFlags.NoPrefix);
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing && _subscribed)
-        {
-            ThemeManager.ThemeChanged -= OnThemeChanged;
-            _subscribed = false;
-        }
-        base.Dispose(disposing);
-    }
-}

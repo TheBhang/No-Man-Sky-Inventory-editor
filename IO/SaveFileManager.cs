@@ -822,6 +822,28 @@ public class SaveFileManager
     }
 
     /// <summary>
+    /// Writes to a temporary file next to the target and then swaps it in, so an interrupted
+    /// write (crash, full disk) leaves the previous save intact.
+    /// </summary>
+    private static void WriteFileAtomically(string filePath, byte[] bytes)
+    {
+        string tempPath = filePath + ".nmse-tmp";
+        try
+        {
+            using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(tempPath, filePath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
+    }
+
+    /// <summary>
     /// Save JSON data back to a file with LZ4 compression.
     /// Optionally writes a platform-appropriate meta file alongside the save.
     /// </summary>
@@ -853,11 +875,11 @@ public class SaveFileManager
                 compressor.Write(dataBytes, 0, dataBytes.Length);
             }
             compressedBytes = ms.ToArray();
-            File.WriteAllBytes(filePath, compressedBytes);
+            WriteFileAtomically(filePath, compressedBytes);
         }
         else
         {
-            File.WriteAllBytes(filePath, dataBytes);
+            WriteFileAtomically(filePath, dataBytes);
             compressedBytes = dataBytes;
         }
 

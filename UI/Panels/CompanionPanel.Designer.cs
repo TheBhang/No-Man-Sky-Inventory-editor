@@ -43,6 +43,7 @@ partial class CompanionPanel
             RowCount = 2,
             Padding = new Padding(10)
         };
+        mainLayout.SuspendLayout();
         mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
         mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -55,6 +56,7 @@ partial class CompanionPanel
             ColumnCount = 1,
             RowCount = 3
         };
+        leftLayout.SuspendLayout();
         leftLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         leftLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         leftLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -76,6 +78,7 @@ partial class CompanionPanel
             RowCount = 1,
             Margin = new Padding(0),
         };
+        headerStrip.SuspendLayout();
         headerStrip.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
@@ -122,6 +125,7 @@ partial class CompanionPanel
             AutoSize = true,
             FlowDirection = FlowDirection.LeftToRight
         };
+        btnPanel.SuspendLayout();
         _deleteBtn = new Button { Text = "Delete", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(75, 0) };
         _deleteBtn.Click += OnDelete;
         _exportCompanionBtn = new Button { Text = "Export", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(75, 0) };
@@ -219,6 +223,7 @@ partial class CompanionPanel
             ColumnCount = 2,
             Margin = new Padding(0),
         };
+        _formLayout.SuspendLayout();
         _formLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         _formLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         _formLayout.RowCount = 1;
@@ -232,6 +237,7 @@ partial class CompanionPanel
             ColumnCount = 2,
             Padding = new Padding(0, 0, 8, 0),
         };
+        _leftColumn.SuspendLayout();
         _leftColumn.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _leftColumn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -243,6 +249,7 @@ partial class CompanionPanel
             ColumnCount = 2,
             Padding = new Padding(8, 0, 0, 0),
         };
+        _rightColumn.SuspendLayout();
         _rightColumn.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _rightColumn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -469,6 +476,7 @@ partial class CompanionPanel
             WrapContents = false,
             Padding = new Padding(0, 5, 0, 5),
         };
+        _descriptorPanel.SuspendLayout();
 
         // -- Left column rows: Identity & Properties --
         int lRow = 0;
@@ -583,6 +591,7 @@ partial class CompanionPanel
             WrapContents = false,
             Padding = new Padding(0),
         };
+        descriptorsRow.SuspendLayout();
         _descriptorsHeading = new Label
         {
             Text = "Descriptors (Parts)",
@@ -617,6 +626,7 @@ partial class CompanionPanel
             ColumnCount = 6,
             Padding = new Padding(0, 5, 0, 5),
         };
+        _accessoryPanel.SuspendLayout();
         _accessoryPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));   // Slot label
         _accessoryPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45)); // Combo
         _accessoryPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));   // Primary colour swatch
@@ -742,6 +752,7 @@ partial class CompanionPanel
             ColumnCount = 2,
             RowCount = 1,
         };
+        descAccessoryRow.SuspendLayout();
         descAccessoryRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         descAccessoryRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         descAccessoryRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -753,6 +764,7 @@ partial class CompanionPanel
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
         };
+        descColumn.SuspendLayout();
         descColumn.Controls.Add(descriptorsRow);
         descColumn.Controls.Add(_descriptorPanel);
         descAccessoryRow.Controls.Add(descColumn, 0, 0);
@@ -764,6 +776,7 @@ partial class CompanionPanel
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
         };
+        accColumn.SuspendLayout();
         accColumn.Controls.Add(_accessoryHeading);
         accColumn.Controls.Add(_noAccessoriesLabel);
         accColumn.Controls.Add(_accessoryPanel);
@@ -785,6 +798,7 @@ partial class CompanionPanel
             ColumnCount = 1,
             RowCount = 3,
         };
+        innerLayout.SuspendLayout();
         innerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         innerLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         innerLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -801,6 +815,21 @@ partial class CompanionPanel
         mainLayout.Controls.Add(_detailPanel, 1, 1);
 
         Controls.Add(mainLayout);
+        // The containers were suspended while being filled; lay each one out once, innermost first.
+        innerLayout.ResumeLayout(true);
+        accColumn.ResumeLayout(true);
+        descColumn.ResumeLayout(true);
+        descAccessoryRow.ResumeLayout(true);
+        _accessoryPanel.ResumeLayout(true);
+        descriptorsRow.ResumeLayout(true);
+        _descriptorPanel.ResumeLayout(true);
+        _rightColumn.ResumeLayout(true);
+        _leftColumn.ResumeLayout(true);
+        _formLayout.ResumeLayout(true);
+        btnPanel.ResumeLayout(true);
+        headerStrip.ResumeLayout(true);
+        leftLayout.ResumeLayout(true);
+        mainLayout.ResumeLayout(true);
         ResumeLayout(false);
         PerformLayout();
     }

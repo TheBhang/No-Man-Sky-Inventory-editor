@@ -300,8 +300,9 @@ public partial class RawJsonPanel : UserControl
     /// <param name="accountData">The freshly loaded account data, or null when absent.</param>
     public void CaptureAccountBaseline(JsonObject? accountData)
     {
-        _accountBaselineHash = accountData == null ? null : ComputeHash(RawJsonLogic.ToDisplayString(accountData));
-        _originalAccountJsonCompressed = accountData == null ? null : CompressString(RawJsonLogic.ToDisplayString(accountData));
+        string? text = accountData == null ? null : RawJsonLogic.ToDisplayString(accountData);
+        _accountBaselineHash = text == null ? null : ComputeHash(text);
+        _originalAccountJsonCompressed = text == null ? null : CompressString(text);
         _capturedAccountDataRef = accountData;
     }
 
@@ -451,6 +452,12 @@ public partial class RawJsonPanel : UserControl
     /// <param name="e">The event arguments for the selection change.</param>
     private void OnFileSelectorChanged(object? sender, EventArgs e)
     {
+        if (!CommitTextEdits())
+        {
+            // Stay on the file whose text needs fixing.
+            UpdateFileSelector();
+            return;
+        }
         if (_fileSelector.SelectedIndex == 1 && _accountData != null)
         {
             // Switch to account data
@@ -519,6 +526,41 @@ public partial class RawJsonPanel : UserControl
         // SaveData only needs to clear the modified flag when in tree mode.
         if (_treeModified && _viewMode == ViewMode.Tree)
             _treeModified = false;
+        CommitTextEdits();
+    }
+
+    /// <summary>
+    /// Writes text typed in the text or split view into the shared JSON object, which is
+    /// what gets saved. Tree and isolated edits are written there as they are made.
+    /// </summary>
+    /// <returns>False when the text is not valid JSON; the data then stay as they were.</returns>
+    public bool CommitTextEdits()
+    {
+        if (_isolateNode) return FlushIsolatedEdits();
+        if (!_textModifiedSinceSwitch || _viewMode == ViewMode.Tree || ActiveData is not { } data) return true;
+        var box = _viewMode == ViewMode.Split ? _splitSyntaxTextBox : _syntaxTextBox;
+        try
+        {
+            RawJsonLogic.ApplyRootSnippet(data, box.JsonText);
+        }
+        catch (JsonException ex)
+        {
+            ShowParseError(ex);
+            return false;
+        }
+        _textModifiedSinceSwitch = false;
+        // Undo steps point at the replaced objects.
+        _undoStack.Clear();
+        _redoStack.Clear();
+        InvalidateDisplayCache();
+        InvalidateDiffCache();
+        return true;
+    }
+
+    private void ShowParseError(JsonException ex)
+    {
+        _statusLabel.Text = UiStrings.Format("raw_json.parse_error", ex.Message);
+        _statusLabel.ForeColor = StatusColor(ThemeManager.Effective, Color.Red, ThemeColors.Dark.ErrorRed);
     }
 
     /// <summary>
@@ -543,6 +585,7 @@ public partial class RawJsonPanel : UserControl
         if (data == null) return;
 
         InvalidateDisplayCache();
+        _textModifiedSinceSwitch = false;
         if (_viewMode == ViewMode.Tree)
             BuildTree(data);
         else if (_viewMode == ViewMode.Text)
@@ -925,20 +968,19 @@ public partial class RawJsonPanel : UserControl
     {
         try
         {
-            var parsed = RawJsonLogic.ParseJson(jsonText);
-            if (_isShowingAccount)
-                _accountData = parsed;
-            else
-                _saveData = parsed;
+            // In place: the rest of the application holds and saves this very object.
+            if (ActiveData is not { } data) return;
+            RawJsonLogic.ApplyRootSnippet(data, jsonText);
+            _undoStack.Clear();
+            _redoStack.Clear();
             InvalidateDisplayCache();
-            BuildTree(parsed);
+            BuildTree(data);
             _statusLabel.Text = UiStrings.Get("raw_json.tree_rebuilt");
             _statusLabel.ForeColor = StatusColor(ThemeManager.Effective, Color.Green, ThemeColors.Dark.SuccessGreen);
         }
         catch (JsonException ex)
         {
-            _statusLabel.Text = UiStrings.Format("raw_json.parse_error", ex.Message);
-            _statusLabel.ForeColor = StatusColor(ThemeManager.Effective, Color.Red, ThemeColors.Dark.ErrorRed);
+            ShowParseError(ex);
         }
     }
 

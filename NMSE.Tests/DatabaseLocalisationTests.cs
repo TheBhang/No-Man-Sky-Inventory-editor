@@ -401,9 +401,10 @@ public class DatabaseLocalisationTests
     }
 
     [Fact]
-    public void AppConfig_Language_DefaultsToEnGB()
+    public void AppConfig_Language_DefaultsToCzechOnCzechWindowsOtherwiseEnGB()
     {
         var config = new NMSE.Config.AppConfig();
-        Assert.Equal("en-GB", config.Language);
+        bool czech = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "cs";
+        Assert.Equal(czech ? "cs-CZ" : "en-GB", config.Language);
     }
 }

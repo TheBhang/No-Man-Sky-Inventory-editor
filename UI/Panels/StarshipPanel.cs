@@ -1,3 +1,4 @@
+using NMSE.UI.Dialogs;
 using System.Globalization;
 using NMSE.Config;
 using NMSE.Core;
@@ -218,6 +219,7 @@ public partial class StarshipPanel : UserControl
         _hyperdriveLabel.Text = UiStrings.Get("starship.hyperdrive");
         _maneuverLabel.Text = UiStrings.Get("starship.maneuverability");
         _generateSeedBtn.Text = UiStrings.Get("common.generate");
+        _galleryBtn.Text = UiStrings.Get("gallery.button");
         _deleteBtn.Text = UiStrings.Get("starship.delete");
         _exportBtn.Text = UiStrings.Get("starship.export");
         _importBtn.Text = UiStrings.Get("starship.import");
@@ -272,6 +274,7 @@ public partial class StarshipPanel : UserControl
 
     public void SetIconManager(IconManager? iconManager)
     {
+        _iconManager = iconManager;
         _inventoryGrid.SetIconManager(iconManager);
         _techGrid.SetIconManager(iconManager);
     }
@@ -367,6 +370,69 @@ public partial class StarshipPanel : UserControl
     /// Raises <see cref="DataModified"/> when a ship-detail control changes so pending
     /// edits are tracked and prompt to be saved instead of being lost silently.
     /// </summary>
+    private IconManager? _iconManager;
+
+    private string CurrentOwnerType => StarshipLogic.GetOwnerTypeForShip(
+        (_shipType.SelectedItem as StarshipLogic.ShipTypeItem)?.InternalName ?? "");
+
+    /// <summary>Lets the user pick a look from pictures; the save changes only when it is saved.</summary>
+    private void OnGalleryClicked(object? sender, EventArgs e)
+    {
+        if (_playerState == null || _currentShipIndex < 0) return;
+        // Living, sentinel and corvette ships use other technology, so only looks of the same family fit.
+        string owner = CurrentOwnerType;
+        if (owner == "Corvette")
+        {
+            // A corvette is built from parts; its look is not a model and a seed.
+            MessageBox.Show(this, UiStrings.Get("gallery.none_for_ship"), UiStrings.Get("gallery.title_starship"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        var tiles = AppearanceGalleryDialog.BuildTiles(
+            AppearancePresets.All.Where(p => p.Kind == AppearancePresets.Starship
+                && StarshipLogic.GetOwnerTypeForShip(AppearancePresets.ShipTypeName(p)) == owner),
+            p => StarshipLogic.GetLocalisedShipTypeName(AppearancePresets.ShipTypeName(p)), _database, _iconManager);
+        using var dialog = new AppearanceGalleryDialog(UiStrings.Get("gallery.title_starship"), UiStrings.Get("gallery.hint_starship"), tiles, Favourites(owner));
+        if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+        if (dialog.SelectedFavourite != null) ApplyFavourite(dialog.SelectedFavourite);
+        else if (dialog.Selected != null) ApplyAppearance(dialog.Selected);
+    }
+
+    private FavouriteSource? Favourites(string owner) => !AppearanceGalleryDialog.TryOpenFavourites(this, out var looks) ? null : new FavouriteSource(looks,
+        AppearancePresets.Starship,
+        look => StarshipLogic.GetOwnerTypeForShip(look.TypeName) == owner,
+        name =>
+        {
+            // Parts and paint picked on the customisation tab have to reach the save data first.
+            CommitCurrentShipDetail();
+            var file = _shipOwnership?.GetObject(_currentShipIndex)?.GetObject("Resource")?.GetString("Filename");
+            if (string.IsNullOrEmpty(file) || SeedHelper.NormalizeSeed(_shipSeed.Text) is not { } seed) return null;
+            return new FavouriteLook(name, AppearancePresets.Starship, file, seed, StarshipLogic.LookupShipTypeName(file), null, _useOldColours.Checked,
+                StarshipLogic.GetShipCustomisation(_playerState?.GetArray("CharacterCustomisationData"), _currentShipIndex));
+        },
+        look => StarshipLogic.GetLocalisedShipTypeName(look.TypeName));
+
+    private void ApplyFavourite(FavouriteLook look)
+    {
+        StarshipLogic.SetShipCustomisation(_playerState?.GetArray("CharacterCustomisationData"), _currentShipIndex, look.Customisation?.DeepClone());
+        SelectShipTypeByName(look.TypeName, StarshipLogic.IsFilenameModified(look.Filename), look.Filename);
+        LoadCustomisationTab(false, look.Filename, _currentShipIndex);
+        _shipSeed.Text = look.Seed;
+        _useOldColours.Checked = look.OldColours ?? _useOldColours.Checked;
+        DataModified?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Puts the look into the page's fields. Name, class, slots and technology stay as they are.</summary>
+    private void ApplyAppearance(AppearancePreset preset)
+    {
+        // Parts and paint chosen in the customiser would cover the new look.
+        StarshipLogic.ResetShipCustomisation(_playerState?.GetArray("CharacterCustomisationData"), _currentShipIndex);
+        SelectShipTypeByName(AppearancePresets.ShipTypeName(preset));
+        LoadCustomisationTab(false, preset.Filename, _currentShipIndex);
+        _shipSeed.Text = preset.Seed;
+        DataModified?.Invoke(this, EventArgs.Empty);
+    }
+
     private void OnShipDetailChanged(object? sender, EventArgs e)
     {
         if (_loading || _suppressShipDetailChanged) return;

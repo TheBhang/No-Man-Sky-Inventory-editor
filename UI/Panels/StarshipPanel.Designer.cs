@@ -52,6 +52,7 @@ partial class StarshipPanel
             Padding = new Padding(10),
             AutoSize = false
         };
+        mainLayout.SuspendLayout();
         mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // title
         mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // ship selector row
         mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // outer tabs
@@ -81,6 +82,7 @@ partial class StarshipPanel
             ColumnCount = 3,
             RowCount = 1
         };
+        headerStrip.SuspendLayout();
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -92,6 +94,7 @@ partial class StarshipPanel
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
         };
+        titlePanel.SuspendLayout();
         titlePanel.Controls.Add(_titleLabel);
         titlePanel.Controls.Add(_primaryShipLabel);
         headerStrip.Controls.Add(titlePanel, 0, 0);
@@ -169,6 +172,7 @@ partial class StarshipPanel
             AutoSize = true,
             Padding = new Padding(0, 0, 0, 4),
         };
+        selectorRow.SuspendLayout();
         selectorRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         selectorRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         selectorRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -220,6 +224,7 @@ partial class StarshipPanel
             RowCount = 2,
             AutoSize = false,
         };
+        shipDetailsLayout.SuspendLayout();
         shipDetailsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         shipDetailsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
@@ -231,6 +236,7 @@ partial class StarshipPanel
             RowCount = 3,
             AutoSize = true
         };
+        detailsStatsLayout.SuspendLayout();
         detailsStatsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         detailsStatsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         detailsStatsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -245,6 +251,7 @@ partial class StarshipPanel
             RowCount = 6,
             AutoSize = true
         };
+        leftPanel.SuspendLayout();
         for (int i = 0; i < 6; i++)
             leftPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         leftPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -290,6 +297,7 @@ partial class StarshipPanel
             Padding = Padding.Empty,
             Margin = Padding.Empty,
         };
+        seedPanel.SuspendLayout();
         seedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         seedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         seedPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -315,6 +323,18 @@ partial class StarshipPanel
         };
         seedPanel.Controls.Add(_shipSeed, 0, 0);
         seedPanel.Controls.Add(_generateSeedBtn, 1, 0);
+        _galleryBtn = new Button
+        {
+            Text = "Gallery",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            MinimumSize = new Size(70, 0),
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom,
+        };
+        _galleryBtn.Click += OnGalleryClicked;
+        seedPanel.ColumnCount = 3;
+        seedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        seedPanel.Controls.Add(_galleryBtn, 2, 0);
         _seedLabel = AddRow(leftPanel, "Seed:", seedPanel, row++);
 
         // Right panel for base stats
@@ -325,6 +345,7 @@ partial class StarshipPanel
             RowCount = 5,
             AutoSize = true
         };
+        rightPanel.SuspendLayout();
         for (int i = 0; i < 5; i++)
             rightPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rightPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -373,6 +394,7 @@ partial class StarshipPanel
             AutoSize = true,
             FlowDirection = FlowDirection.LeftToRight
         };
+        buttonPanel.SuspendLayout();
         _deleteBtn = new Button
         {
             Text = "Delete Ship",
@@ -442,6 +464,7 @@ partial class StarshipPanel
             Margin = new Padding(0),
             Visible = false,
         };
+        _corvetteExtrasPanel.SuspendLayout();
         _snapshotTechBtn = new Button
         {
             Text = "Snapshot Tech",
@@ -483,11 +506,10 @@ partial class StarshipPanel
         shipDetailsLayout.Controls.Add(detailsStatsLayout, 0, 0);
 
         // Inventory tabs
-        _inventoryGrid = new InventoryGridPanel { Dock = DockStyle.Fill };
+        _inventoryGrid = new InventoryGridPanel(sortingEnabled: true) { Dock = DockStyle.Fill };
         _techGrid = new InventoryGridPanel { Dock = DockStyle.Fill };
         _techGrid.SetIsTechInventory(true);
         _inventoryGrid.SetIsCargoInventory(true);
-        _inventoryGrid.SetSortingEnabled(true);
         _techGrid.SetInventoryOwnerType("Ship");
         _inventoryGrid.SetInventoryOwnerType("Ship");
         _inventoryGrid.SetInventoryGroup("ShipCargo");
@@ -530,6 +552,18 @@ partial class StarshipPanel
         // Set initial Max Supported labels (will be updated on ship selection)
         SetStarshipMaxSupportedLabels("Unknown");
 
+        // The containers were suspended while being filled; lay each one out once, innermost first.
+        _corvetteExtrasPanel.ResumeLayout(true);
+        buttonPanel.ResumeLayout(true);
+        rightPanel.ResumeLayout(true);
+        seedPanel.ResumeLayout(true);
+        leftPanel.ResumeLayout(true);
+        detailsStatsLayout.ResumeLayout(true);
+        shipDetailsLayout.ResumeLayout(true);
+        selectorRow.ResumeLayout(true);
+        titlePanel.ResumeLayout(true);
+        headerStrip.ResumeLayout(true);
+        mainLayout.ResumeLayout(true);
         ResumeLayout(false);
         PerformLayout();
     }
@@ -606,6 +640,7 @@ partial class StarshipPanel
     private ComboBox _shipClass = null!;
     private ComboBox _shipType = null!;
     private TextBox _shipSeed = null!;
+    private Button _galleryBtn = null!;
     private Button _generateSeedBtn = null!;
     private CheckBox _useOldColours = null!;
     private InvariantNumericTextBox _damageField = null!;

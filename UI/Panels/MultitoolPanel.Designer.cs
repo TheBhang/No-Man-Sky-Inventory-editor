@@ -44,6 +44,7 @@ partial class MultitoolPanel
             Padding = new Padding(10),
             AutoSize = true
         };
+        rootLayout.SuspendLayout();
         rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // title row
         rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // selector row
         rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // main two-column panel
@@ -75,6 +76,7 @@ partial class MultitoolPanel
             ColumnCount = 3,
             RowCount = 1
         };
+        headerStrip.SuspendLayout();
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -86,6 +88,7 @@ partial class MultitoolPanel
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false
         };
+        titlePanel.SuspendLayout();
         titlePanel.Controls.Add(_titleLabel);
         titlePanel.Controls.Add(_primaryToolLabel);
         headerStrip.Controls.Add(titlePanel, 0, 0);
@@ -147,6 +150,7 @@ partial class MultitoolPanel
             AutoSize = true,
             Padding = new Padding(0, 0, 0, 4),
         };
+        selectorRow.SuspendLayout();
         selectorRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         selectorRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         selectorRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -193,6 +197,7 @@ partial class MultitoolPanel
             RowCount = 1,
             AutoSize = true
         };
+        mainPanel.SuspendLayout();
         mainPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent) { Width = 50 });
         mainPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent) { Width = 50 });
 
@@ -204,6 +209,7 @@ partial class MultitoolPanel
             RowCount = 5,
             AutoSize = true
         };
+        leftPanel.SuspendLayout();
         leftPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         leftPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         for (int i = 0; i < 5; i++)
@@ -249,6 +255,7 @@ partial class MultitoolPanel
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
         };
+        typeSizePanel.SuspendLayout();
         typeSizePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65));
         typeSizePanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         typeSizePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
@@ -273,6 +280,7 @@ partial class MultitoolPanel
             Padding = Padding.Empty,
             Margin = Padding.Empty,
         };
+        seedPanel.SuspendLayout();
         seedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         seedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         seedPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -297,6 +305,18 @@ partial class MultitoolPanel
         };
         seedPanel.Controls.Add(_toolSeed, 0, 0);
         seedPanel.Controls.Add(_generateSeedBtn, 1, 0);
+        _galleryBtn = new Button
+        {
+            Text = "Gallery",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            MinimumSize = new Size(70, 0),
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom,
+        };
+        _galleryBtn.Click += OnGalleryClicked;
+        seedPanel.ColumnCount = 3;
+        seedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        seedPanel.Controls.Add(_galleryBtn, 2, 0);
         _seedLabel = AddRow(leftPanel, "Seed:", seedPanel, leftRow++);
 
         // Right panel: Base Stats
@@ -307,6 +327,7 @@ partial class MultitoolPanel
             RowCount = 4,
             AutoSize = true
         };
+        rightPanel.SuspendLayout();
         rightPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         rightPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         int rightRow = 0;
@@ -343,6 +364,7 @@ partial class MultitoolPanel
             AutoSize = true,
             FlowDirection = FlowDirection.LeftToRight
         };
+        buttonPanel.SuspendLayout();
         _deleteBtn = new Button { Text = "Delete Multitool", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(110, 0) };
         _deleteBtn.Click += OnDeleteTool;
         _exportBtn = new Button { Text = "Export Multitool", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(75, 0) };
@@ -375,6 +397,17 @@ partial class MultitoolPanel
         _gotoSelectedBtn.FlatAppearance.BorderColor = ThemeManager.Effective == AppTheme.Dark ? Color.FromArgb(100, 100, 100) : SystemColors.ControlDark;
         _gotoStoreBtn.FlatAppearance.BorderColor = ThemeManager.Effective == AppTheme.Dark ? Color.FromArgb(100, 100, 100) : SystemColors.ControlDark;
 
+        // The containers were suspended while being filled; lay each one out once, innermost first.
+        buttonPanel.ResumeLayout(true);
+        rightPanel.ResumeLayout(true);
+        seedPanel.ResumeLayout(true);
+        typeSizePanel.ResumeLayout(true);
+        leftPanel.ResumeLayout(true);
+        mainPanel.ResumeLayout(true);
+        selectorRow.ResumeLayout(true);
+        titlePanel.ResumeLayout(true);
+        headerStrip.ResumeLayout(true);
+        rootLayout.ResumeLayout(true);
         ResumeLayout(false);
         PerformLayout();
     }
@@ -383,6 +416,7 @@ partial class MultitoolPanel
     private TextBox _toolName;
     private ComboBox _toolClass;
     private TextBox _toolSeed;
+    private Button _galleryBtn = null!;
     private Button _generateSeedBtn;
     private Button _deleteBtn;
     private Button _exportBtn;

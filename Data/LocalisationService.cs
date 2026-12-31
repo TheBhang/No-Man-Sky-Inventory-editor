@@ -41,6 +41,16 @@ public class LocalisationService
         ["USEnglish"]            = "en-US",
     };
 
+    /// <summary>
+    /// Languages the editor is translated into but the game is not. Item names stay in English.
+    /// Kept apart from <see cref="SupportedLanguages"/>, which mirrors the game's own list.
+    /// </summary>
+    public static readonly string[] UiOnlyLanguages = ["cs-CZ"];
+
+    /// <summary>Returns the language to load game names in for a selected editor language.</summary>
+    public static string? GameLanguageFor(string? tag) =>
+        tag != null && UiOnlyLanguages.Contains(tag) ? "en-GB" : tag;
+
     private Dictionary<string, string>? _translations;
     private string? _activeTag;
     private string? _langDir;

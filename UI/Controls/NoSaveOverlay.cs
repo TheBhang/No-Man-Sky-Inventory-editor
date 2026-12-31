@@ -13,6 +13,10 @@ internal sealed class NoSaveOverlay : Panel
 {
     private readonly Label _titleLabel;
     private readonly Label _hintLabel;
+    private readonly AccentButton _loadButton;
+
+    /// <summary>Raised when the user asks to load the save picked in the toolbar.</summary>
+    public event EventHandler? LoadRequested;
 
     /// <summary>
     /// Creates the overlay. The message text is read from the localisation
@@ -26,7 +30,7 @@ internal sealed class NoSaveOverlay : Panel
 
         _titleLabel = new Label
         {
-            Dock = DockStyle.Fill,
+            Anchor = AnchorStyles.None,
             AutoSize = true,
             Margin = Padding.Empty,
             TextAlign = ContentAlignment.MiddleCenter,
@@ -37,7 +41,7 @@ internal sealed class NoSaveOverlay : Panel
 
         _hintLabel = new Label
         {
-            Dock = DockStyle.Fill,
+            Anchor = AnchorStyles.None,
             AutoSize = true,
             Margin = Padding.Empty,
             TextAlign = ContentAlignment.MiddleCenter,
@@ -45,6 +49,18 @@ internal sealed class NoSaveOverlay : Panel
             Padding = new Padding(32, 4, 32, 0)
         };
         FontManager.ApplyFont(_hintLabel, 10F);
+
+        _loadButton = new AccentButton
+        {
+            Anchor = AnchorStyles.None,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Margin = new Padding(0, 14, 0, 0),
+            Padding = new Padding(20, 6, 20, 6),
+            Cursor = Cursors.Hand,
+            Text = UiStrings.Get("lock.load_button")
+        };
+        _loadButton.Click += (_, _) => LoadRequested?.Invoke(this, EventArgs.Empty);
 
         // Keep the hint wrapped to the overlay width so long sentences and translations do
         // not clip horizontally at high display scaling.
@@ -56,7 +72,7 @@ internal sealed class NoSaveOverlay : Panel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 4,
+            RowCount = 5,
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
@@ -64,10 +80,12 @@ internal sealed class NoSaveOverlay : Panel
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
 
         layout.Controls.Add(_titleLabel, 0, 1);
         layout.Controls.Add(_hintLabel, 0, 2);
+        layout.Controls.Add(_loadButton, 0, 3);
         Controls.Add(layout);
 
         ApplyPalette();
@@ -92,6 +110,7 @@ internal sealed class NoSaveOverlay : Panel
     {
         _titleLabel.Text = UiStrings.Get("lock.title");
         _hintLabel.Text = UiStrings.Get("lock.hint");
+        _loadButton.Text = UiStrings.Get("lock.load_button");
     }
 
     protected override void Dispose(bool disposing)
@@ -108,7 +127,7 @@ internal sealed class NoSaveOverlay : Panel
     {
         var palette = ThemeColors.Get(ThemeManager.Effective == AppTheme.Dark ? "Dark" : "Light");
         BackColor = palette.Background;
-        _titleLabel.ForeColor = palette.WarningOrange;
+        _titleLabel.ForeColor = palette.ForegroundText;
         _hintLabel.ForeColor = palette.SecondaryText;
     }
 }

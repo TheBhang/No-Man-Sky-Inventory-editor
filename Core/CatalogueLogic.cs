@@ -322,7 +322,7 @@ internal static class CatalogueLogic
                 if (statId.Equals(entry.GetString("Id"), StringComparison.Ordinal))
                 {
                     var valueObj = entry.GetObject("Value");
-                    if (valueObj != null)
+                    if (valueObj != null && (value != 0 || valueObj.Contains("IntValue"))) // The game leaves out zeros.
                         valueObj.Set("IntValue", value);
                     return;
                 }

@@ -1598,6 +1598,7 @@ public partial class CompanionPanel : UserControl
             WriteDescriptors();
         };
         _descriptorPanel.Controls.Add(_regenDescriptorBtn);
+        ThemeApplicator.ApplyToControlTree(_descriptorPanel);
 
         _descriptorPanel.ResumeLayout(true);
     }

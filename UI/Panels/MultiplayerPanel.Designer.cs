@@ -142,6 +142,7 @@ partial class MultiplayerPanel
             AutoSize = true,
             Padding = new Padding(10, 0, 10, 10)
         };
+        _mainLayout.SuspendLayout();
         _mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -195,6 +196,7 @@ partial class MultiplayerPanel
             Enabled = false,
             Padding = new Padding(0, 4, 0, 0)
         };
+        _sectionsLayout.SuspendLayout();
         _sectionsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _sectionsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         _mainLayout.Controls.Add(_sectionsLayout, 0, mainRow);
@@ -288,6 +290,9 @@ partial class MultiplayerPanel
         _scrollPanel.Controls.Add(_mainLayout);
         Controls.Add(_scrollPanel);
 
+        // The containers were suspended while being filled; lay each one out once, innermost first.
+        _sectionsLayout.ResumeLayout(true);
+        _mainLayout.ResumeLayout(true);
         ResumeLayout(false);
         PerformLayout();
     }

@@ -428,7 +428,7 @@ internal static class InventoryBulkActions
     /// items that have DamageFactor > 0 or are damage placeholders.
     /// Mirrors the technology-specific parts of repair logic.
     /// </summary>
-    private static int RepairInventoryTechnology(JsonObject inventory, GameItemDatabase database)
+    internal static int RepairInventoryTechnology(JsonObject inventory, GameItemDatabase database)
     {
         var slots = inventory.GetArray("Slots");
         if (slots == null) return 0;
@@ -483,7 +483,7 @@ internal static class InventoryBulkActions
     /// Returns the raw ID string (e.g. "^HYPERDRIVE" or "^SHIPSLOT_DMG1"),
     /// or an empty string if the slot has no recognisable item ID.
     /// </summary>
-    private static string ReadSlotItemId(JsonObject slot)
+    internal static string ReadSlotItemId(JsonObject slot)
     {
         object? raw = slot.Get("Id");
 

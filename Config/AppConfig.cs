@@ -17,6 +17,9 @@ public class AppConfig
     private readonly Dictionary<string, string> _properties = new();
     private string? _configPath;
 
+    /// <summary>Folder with the settings, or null before they are initialised.</summary>
+    public string? Folder => Path.GetDirectoryName(_configPath);
+
     public static AppConfig Instance => _instance ??= new AppConfig();
 
     /// <summary>Maximum number of recent directories to store in the MRU list.</summary>
@@ -34,7 +37,7 @@ public class AppConfig
     public int BaseListWidth
     {
         get => int.TryParse(GetProperty("BaseListWidth"), NumberStyles.Integer,
-            CultureInfo.InvariantCulture, out int width) ? width : 500;
+            CultureInfo.InvariantCulture, out int width) && width >= 380 ? width : 500; // Older builds could store a nonsense width
         set => SetProperty("BaseListWidth", value.ToString(CultureInfo.InvariantCulture));
     }
 
@@ -175,7 +178,7 @@ public class AppConfig
 
     public string Language
     {
-        get => GetProperty("Language") ?? "en-GB";
+        get => GetProperty("Language") ?? (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "cs" ? "cs-CZ" : "en-GB");
         set => SetProperty("Language", value);
     }
 
@@ -193,13 +196,13 @@ public class AppConfig
 
     public int MainFrameWidth
     {
-        get => int.TryParse(GetProperty("MainFrame.Width"), out int v) ? v : 1200;
+        get => int.TryParse(GetProperty("MainFrame.Width"), out int v) ? v : 0;
         set => SetProperty("MainFrame.Width", value.ToString(CultureInfo.InvariantCulture));
     }
 
     public int MainFrameHeight
     {
-        get => int.TryParse(GetProperty("MainFrame.Height"), out int v) ? v : 800;
+        get => int.TryParse(GetProperty("MainFrame.Height"), out int v) ? v : 0;
         set => SetProperty("MainFrame.Height", value.ToString(CultureInfo.InvariantCulture));
     }
 

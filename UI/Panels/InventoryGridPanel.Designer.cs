@@ -147,6 +147,7 @@ partial class InventoryGridPanel
             AutoSize = true,
             Padding = new Padding(4)
         };
+        detailLayout.SuspendLayout();
         detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         detailLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -572,7 +573,7 @@ partial class InventoryGridPanel
         // Picker Item Name
         _pickerItemName = new Label
         {
-            Text = "(no item selected)",
+            Text = NMSE.Data.UiStrings.Get("inventory.picker_no_item"),
             AutoSize = true,
             ForeColor = Color.DarkBlue,
             Anchor = AnchorStyles.Left,
@@ -788,6 +789,8 @@ partial class InventoryGridPanel
 
 
         Controls.Add(splitContainer);
+        // The containers were suspended while being filled; lay each one out once, innermost first.
+        detailLayout.ResumeLayout(true);
         ResumeLayout(false);
         DisableControlsOnInit();
         PerformLayout();

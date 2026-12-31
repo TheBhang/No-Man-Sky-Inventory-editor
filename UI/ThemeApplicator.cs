@@ -1,6 +1,7 @@
 using NMSE.Core;
 using NMSE.UI.Controls;
 using NMSE.UI.Panels;
+using NMSE.UI.Util;
 
 namespace NMSE.UI;
 
@@ -24,6 +25,7 @@ internal static class ThemeApplicator
 
 		form.BackColor = p.Background;
 		form.ForeColor = p.ForegroundText;
+		NativeTheme.Apply(form, ThemeManager.Effective == AppTheme.Dark);
 
 		form.SuspendLayout();
 		foreach (Control child in form.Controls)
@@ -43,6 +45,10 @@ internal static class ThemeApplicator
 
 	private static void ApplyToControl(Control control, ThemeColors.Palette p)
 	{
+		// Only controls with scroll bars or arrows drawn by Windows need it.
+		if (control is ScrollableControl or ScrollBar or ListControl or TextBoxBase or TreeView or ListView)
+			NativeTheme.Apply(control, ThemeManager.Effective == AppTheme.Dark);
+
 		switch (control)
 		{
 			case TabControl tab:
@@ -74,7 +80,7 @@ internal static class ThemeApplicator
 			case ComboBox combo:
 				if (ThemeManager.Effective == AppTheme.Dark)
 				{
-					combo.FlatStyle = FlatStyle.Flat;
+					combo.FlatStyle = FlatStyle.Standard; // Windows draws it dark, see NativeTheme
 					combo.BackColor = p.InputBackground;
 					combo.ForeColor = p.InputForeground;
 				}
@@ -86,13 +92,22 @@ internal static class ThemeApplicator
 				}
 				break;
 
+			case AccentButton accent:
+				accent.FlatStyle = FlatStyle.Flat;
+				accent.FlatAppearance.BorderSize = 0;
+				accent.BackColor = p.Accent;
+				accent.ForeColor = p.AccentForeground;
+				break;
+
 			case Button button:
 				if (ThemeManager.Effective == AppTheme.Dark)
 				{
 					button.BackColor = p.ButtonBackground;
 					button.ForeColor = p.ButtonForeground;
 					button.FlatStyle = FlatStyle.Flat;
-					button.FlatAppearance.BorderColor = Color.FromArgb(100, 100, 100);
+					button.FlatAppearance.BorderColor = p.MenuBorder;
+					button.Paint -= PaintDisabledText;
+					button.Paint += PaintDisabledText;
 				}
 				else
 				{
@@ -147,6 +162,10 @@ internal static class ThemeApplicator
 				ApplyToolStrip(toolStrip, p);
 				break;
 
+			case GroupBox groupBox:
+				groupBox.ForeColor = p.ForegroundText; // The title ignores an inherited colour
+				break;
+
 			case LinkLabel linkLabel:
 				linkLabel.LinkColor = p.InfoBlue;
 				break;
@@ -169,6 +188,11 @@ internal static class ThemeApplicator
 				userControl.BackColor = p.Background;
 				break;
 
+			case Label { AutoSize: false, Text: "", Image: null, Height: <= 4 } separator:
+				separator.BorderStyle = BorderStyle.None;
+				separator.BackColor = p.ToolStripBorder;
+				break;
+
 			case Label label:
 				if (ThemeManager.Effective == AppTheme.Dark)
 					label.ForeColor = p.ForegroundText;
@@ -180,13 +204,31 @@ internal static class ThemeApplicator
 				if (panel.Tag is string tag && tag == "theme:custom")
 					break;
 
-				panel.BackColor = p.Background;
+				panel.BackColor = IsInCard(panel) ? p.CardBackground : p.Background;
 				ApplyPanelBorder(panel, p);
 				break;
 		}
 
 		foreach (Control child in control.Controls)
 			ApplyToControl(child, p);
+	}
+
+	/// <summary>Windows Forms draws disabled text almost black, which cannot be read on a dark button.</summary>
+	private static void PaintDisabledText(object? sender, PaintEventArgs e)
+	{
+		if (sender is not Button { Enabled: false, Image: null } button || ThemeManager.Effective != AppTheme.Dark) return;
+		using var back = new SolidBrush(button.BackColor);
+		e.Graphics.FillRectangle(back, Rectangle.Inflate(button.ClientRectangle, -2, -2));
+		TextRenderer.DrawText(e.Graphics, button.Text, button.Font, button.ClientRectangle, Color.FromArgb(125, 131, 142),
+			TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+	}
+
+	/// <summary>Panels tagged as cards, and everything inside them, use the card colour.</summary>
+	private static bool IsInCard(Control control)
+	{
+		for (Control? c = control; c != null; c = c.Parent)
+			if (c.Tag is "theme:card") return true;
+		return false;
 	}
 
 	private static void ApplyDataGridView(DataGridView grid, ThemeColors.Palette p)
@@ -290,20 +332,9 @@ internal static class ThemeApplicator
 
 	private static void ApplyToolStrip(ToolStrip strip, ThemeColors.Palette p)
 	{
-		if (ThemeManager.Effective == AppTheme.Dark)
-		{
-			strip.RenderMode = ToolStripRenderMode.Professional;
-			strip.Renderer = new ToolStripProfessionalRenderer(new ThemeColorTable(p));
-			strip.BackColor = p.MenuBackground;
-			strip.ForeColor = p.MenuForeground;
-		}
-		else
-		{
-			strip.RenderMode = ToolStripRenderMode.System;
-			strip.Renderer = new ToolStripSystemRenderer();
-			strip.ResetBackColor();
-			strip.ResetForeColor();
-		}
+		strip.Renderer = new ThemedToolStripRenderer(p);
+		strip.BackColor = p.MenuBackground;
+		strip.ForeColor = p.MenuForeground;
 
 		// Theme any ToolStripComboBox or ToolStripTextBox hosted controls
 		foreach (ToolStripItem item in strip.Items)
@@ -312,20 +343,9 @@ internal static class ThemeApplicator
 
 	private static void ApplyMenuStrip(MenuStrip menu, ThemeColors.Palette p)
 	{
-		if (ThemeManager.Effective == AppTheme.Dark)
-		{
-			menu.RenderMode = ToolStripRenderMode.Professional;
-			menu.Renderer = new ToolStripProfessionalRenderer(new ThemeColorTable(p));
-			menu.BackColor = p.MenuBackground;
-			menu.ForeColor = p.MenuForeground;
-		}
-		else
-		{
-			menu.RenderMode = ToolStripRenderMode.System;
-			menu.Renderer = new ToolStripSystemRenderer();
-			menu.ResetBackColor();
-			menu.ResetForeColor();
-		}
+		menu.Renderer = new ThemedToolStripRenderer(p);
+		menu.BackColor = p.MenuBackground;
+		menu.ForeColor = p.MenuForeground;
 
 		ApplyToToolStripItems(menu.Items, p);
 	}
@@ -345,9 +365,10 @@ internal static class ThemeApplicator
 		// Theme the hosted control inside ToolStripControlHost items (e.g. ToolStripComboBox)
 		if (item is ToolStripControlHost host && host.Control is ComboBox hostCombo)
 		{
+			NativeTheme.Apply(hostCombo, ThemeManager.Effective == AppTheme.Dark);
 			if (ThemeManager.Effective == AppTheme.Dark)
 			{
-				hostCombo.FlatStyle = FlatStyle.Flat;
+				hostCombo.FlatStyle = FlatStyle.Standard; // Windows draws it dark, see NativeTheme
 				hostCombo.BackColor = p.InputBackground;
 				hostCombo.ForeColor = p.InputForeground;
 			}
@@ -359,39 +380,19 @@ internal static class ThemeApplicator
 			}
 		}
 
-		if (ThemeManager.Effective == AppTheme.Light)
-		{
-			item.ResetBackColor();
-			item.ResetForeColor();
-			return;
-		}
-
 		item.BackColor = p.MenuBackground;
 		item.ForeColor = p.MenuForeground;
 	}
 
 	private static void ApplyStatusStrip(StatusStrip status, ThemeColors.Palette p)
 	{
-		if (ThemeManager.Effective == AppTheme.Dark)
-		{
-			status.RenderMode = ToolStripRenderMode.Professional;
-			status.Renderer = new ToolStripProfessionalRenderer(new ThemeColorTable(p));
-			status.BackColor = p.StatusBarBackground;
-			status.ForeColor = p.StatusBarForeground;
-		}
-		else
-		{
-			status.RenderMode = ToolStripRenderMode.System;
-			status.Renderer = new ToolStripSystemRenderer();
-			status.ResetBackColor();
-			status.ResetForeColor();
-		}
+		status.Renderer = new ThemedToolStripRenderer(p);
+		status.BackColor = p.StatusBarBackground;
+		status.ForeColor = p.StatusBarForeground;
 
 		foreach (ToolStripItem item in status.Items)
 		{
-			item.ForeColor = ThemeManager.Effective == AppTheme.Dark
-				? p.StatusBarForeground
-				: SystemColors.ControlText;
+			item.ForeColor = p.StatusBarForeground;
 		}
 	}
 
@@ -400,11 +401,50 @@ internal static class ThemeApplicator
 		var p = ThemeColors.Get(ThemeManager.Effective == AppTheme.Dark ? "Dark" : "Light");
 		form.BackColor = p.Background;
 		form.ForeColor = p.ForegroundText;
+		NativeTheme.Apply(form, ThemeManager.Effective == AppTheme.Dark);
 
 		form.SuspendLayout();
 		foreach (Control child in form.Controls)
 			ApplyToControl(child, p);
 		form.ResumeLayout(false);
+	}
+
+	/// <summary>Tag of a tool strip button that is painted in the accent colour while enabled.</summary>
+	internal const string AccentItemTag = "theme:accent";
+
+	private sealed class ThemedToolStripRenderer(ThemeColors.Palette p)
+		: ToolStripProfessionalRenderer(new ThemeColorTable(p))
+	{
+		private static bool IsAccent(ToolStripItem item) => item.Enabled && item.Tag is AccentItemTag;
+
+		protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
+		{
+			if (!IsAccent(e.Item))
+			{
+				base.OnRenderButtonBackground(e);
+				return;
+			}
+			using var brush = new SolidBrush(p.Accent);
+			e.Graphics.FillRectangle(brush, new Rectangle(Point.Empty, e.Item.Size));
+		}
+
+		protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+		{
+			if (IsAccent(e.Item)) e.TextColor = p.AccentForeground;
+			base.OnRenderItemText(e);
+		}
+
+		protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+		{
+			e.ArrowColor = p.MenuForeground;
+			base.OnRenderArrow(e);
+		}
+
+		protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+		{
+			// Only pop-up menus have a frame; docked bars are told apart by their colour.
+			if (e.ToolStrip is ToolStripDropDown) base.OnRenderToolStripBorder(e);
+		}
 	}
 
 	private sealed class ThemeColorTable : ProfessionalColorTable

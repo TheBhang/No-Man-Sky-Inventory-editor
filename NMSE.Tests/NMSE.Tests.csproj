@@ -22,6 +22,10 @@
   <!-- Include only the data-layer source files needed for testing (no WinForms dependency) -->
   <ItemGroup>
     <Compile Include="..\Data\TechPackDatabase.cs" Link="Data\TechPackDatabase.cs" />
+    <Compile Include="..\Core\AppearancePresets.cs" Link="Core\AppearancePresets.cs" />
+    <Compile Include="..\Core\FavouriteLooks.cs" Link="Core\FavouriteLooks.cs" />
+    <Compile Include="..\Core\UpgradeLogic.cs" Link="Core\UpgradeLogic.cs" />
+    <Compile Include="..\Core\SuppliesLogic.cs" Link="Core\SuppliesLogic.cs" />
     <Compile Include="..\Data\GameItem.cs" Link="Data\GameItem.cs" />
     <Compile Include="..\Data\GameItemDatabase.cs" Link="Data\GameItemDatabase.cs" />
     <Compile Include="..\Data\StarshipDatabase.cs" Link="Data\StarshipDatabase.cs" />
@@ -146,6 +150,10 @@
     <Compile Include="..\Core\Utilities\PRNG.cs" Link="Core\Utilities\PRNG.cs" />
     <Compile Include="..\Core\ControlTokens.cs" Link="Core\ControlTokens.cs" />
     <Compile Include="..\Core\HotActionsLogic.cs" Link="Core\HotActionsLogic.cs" />
+    <Compile Include="..\Core\SaveSafetyLogic.cs" Link="Core\SaveSafetyLogic.cs" />
+    <Compile Include="..\Core\MissionLogic.cs" Link="Core\MissionLogic.cs" />
+    <Compile Include="..\Core\BaseRepaintLogic.cs" Link="Core\BaseRepaintLogic.cs" />
+    <Compile Include="..\Core\BaseTeleportLogic.cs" Link="Core\BaseTeleportLogic.cs" />
     <Compile Include="..\Data\ProcTechData.cs" Link="Data\ProcTechData.cs" />
   </ItemGroup>
 

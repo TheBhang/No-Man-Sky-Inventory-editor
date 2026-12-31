@@ -200,8 +200,10 @@ partial class MainStatsPanel
         {
             ColumnCount = 3,
             AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(8)
         };
+        mainLayout.SuspendLayout();
         mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -214,6 +216,7 @@ partial class MainStatsPanel
             ColumnCount = 2,
             AutoSize = true
         };
+        leftLayout.SuspendLayout();
         leftLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         leftLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         int leftRow = 0;
@@ -225,6 +228,10 @@ partial class MainStatsPanel
         _unitsLabel = AddRowWithButton(leftLayout, "Units:", _unitsField, _unitsMaxBtn, leftRow++);
         _nanitesLabel = AddRowWithButton(leftLayout, "Nanites:", _nanitesField, _nanitesMaxBtn, leftRow++);
         _quicksilverLabel = AddRowWithButton(leftLayout, "Quicksilver:", _quicksilverField, _quicksilverMaxBtn, leftRow++);
+        _salvagedField = new TextBox { ReadOnly = true, Width = 150 };
+        _salvagedBtn = new Button { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(40, 0) };
+        _salvagedBtn.Click += (_, _) => SalvagedDataRequested?.Invoke(this, EventArgs.Empty);
+        _salvagedLabel = AddRowWithButton(leftLayout, "Salvaged Data:", _salvagedField, _salvagedBtn, leftRow++);
 
         _saveInfoHeader = AddSectionHeader(leftLayout, "Save Info", leftRow++);
         _saveNameLabel = AddRow(leftLayout, "Save Name:", _saveNameField, leftRow++);
@@ -267,6 +274,7 @@ partial class MainStatsPanel
             ColumnCount = 2,
             AutoSize = true
         };
+        rightLayout.SuspendLayout();
         rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         int rightRow = 0;
@@ -309,6 +317,7 @@ partial class MainStatsPanel
             ColumnCount = 2,
             AutoSize = true
         };
+        editLayout.SuspendLayout();
         editLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         editLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         int editRow = 0;
@@ -336,6 +345,7 @@ partial class MainStatsPanel
             Padding = new Padding(0),
             MaximumSize = new Size(GlyphButtonsPerRow * GlyphButtonPitch, 0),
         };
+        _glyphButtonPanel.SuspendLayout();
         var glyphToolTip = new ToolTip();
         for (int g = 0; g < 16; g++)
         {
@@ -390,8 +400,20 @@ partial class MainStatsPanel
 
         mainLayout.Controls.Add(editLayout, 2, 0);
 
+        // Cards with a clear edge; the third one moves below the second when the window is narrower.
+        foreach (var card in new[] { leftLayout, rightLayout, editLayout })
+        {
+            card.Tag = "theme:card";
+            card.Dock = DockStyle.None;
+            card.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            card.Padding = new Padding(14, 4, 14, 12);
+            card.Margin = new Padding(6);
+        }
+
         // -- Save Utilities section (spans both columns below) --
-        mainLayout.RowCount = 2;
+        mainLayout.RowCount = 4;
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
@@ -401,6 +423,7 @@ partial class MainStatsPanel
             ColumnCount = 2,
             AutoSize = true
         };
+        utilitiesLayout.SuspendLayout();
         utilitiesLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         utilitiesLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         int utilRow = 0;
@@ -463,8 +486,53 @@ partial class MainStatsPanel
         for (int i = 0; i < utilRow; i++)
             utilitiesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        mainLayout.Controls.Add(utilitiesLayout, 0, 1);
+        utilitiesLayout.Tag = "theme:card";
+        utilitiesLayout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        utilitiesLayout.Padding = new Padding(14, 4, 14, 12);
+        utilitiesLayout.Margin = new Padding(6);
+        mainLayout.Controls.Add(utilitiesLayout, 0, 3);
         mainLayout.SetColumnSpan(utilitiesLayout, 3);
+
+        int cardColumns = 3;
+        // Run after the layout in progress: moving cards inside it leaves a stale scroll bar behind.
+        generalPanel.ClientSizeChanged += (_, _) =>
+        {
+            if (generalPanel.IsHandleCreated) generalPanel.BeginInvoke(ArrangeCards);
+        };
+        generalPanel.HandleCreated += (_, _) => ArrangeCards();
+
+        void ArrangeCards()
+        {
+            int available = generalPanel.ClientSize.Width - LogicalToDeviceUnits(30);
+            int gap = leftLayout.Margin.Horizontal;
+            int left = leftLayout.PreferredSize.Width + gap;
+            int center = rightLayout.PreferredSize.Width + gap;
+            int right = editLayout.PreferredSize.Width + gap;
+            int columns = available >= left + center + right ? 3
+                : available >= left + Math.Max(center, right) ? 2 : 1;
+
+            // Wrap the wide rows at the bottom instead of making the whole page scroll sideways.
+            var limit = new Size(Math.Max(available - utilitiesLayout.Padding.Horizontal - gap, LogicalToDeviceUnits(300)), 0);
+            if (_saveUtilsWarning.MaximumSize != limit)
+            {
+                _saveUtilsWarning.MaximumSize = limit;
+                foreach (Control row in utilitiesLayout.Controls)
+                    if (row is FlowLayoutPanel flow)
+                    {
+                        flow.WrapContents = true;
+                        flow.MaximumSize = limit;
+                    }
+            }
+
+            if (columns == cardColumns) return;
+            cardColumns = columns;
+            mainLayout.SuspendLayout();
+            mainLayout.SetRowSpan(leftLayout, columns == 2 ? 2 : 1);
+            mainLayout.SetCellPosition(rightLayout, columns == 1 ? new(0, 1) : new(1, 0));
+            mainLayout.SetCellPosition(editLayout, columns switch { 1 => new(0, 2), 2 => new(1, 1), _ => new(2, 0) });
+            mainLayout.ResumeLayout(true);
+            generalPanel.PerformLayout();
+        }
 
         generalPanel.Controls.Add(mainLayout);
         generalPage.Controls.Add(generalPanel);
@@ -479,6 +547,7 @@ partial class MainStatsPanel
             RowCount = 3,
             Padding = new Padding(10)
         };
+        guidesLayout.SuspendLayout();
         guidesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         guidesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         guidesLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -511,6 +580,7 @@ partial class MainStatsPanel
             WrapContents = false,
             Padding = new Padding(0),
         };
+        flowPanel.SuspendLayout();
 
         _guidesGrids.Clear();
         _guideCategoryLabels.Clear();
@@ -568,6 +638,7 @@ partial class MainStatsPanel
             RowCount = 3,
             Padding = new Padding(10)
         };
+        titlesLayout.SuspendLayout();
         titlesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         titlesLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         titlesLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -623,6 +694,16 @@ partial class MainStatsPanel
         tabs.TabPages.Add(hotkeysPage);
 
         Controls.Add(tabs);
+        // The containers were suspended while being filled; lay each one out once, innermost first.
+        titlesLayout.ResumeLayout(true);
+        flowPanel.ResumeLayout(true);
+        guidesLayout.ResumeLayout(true);
+        utilitiesLayout.ResumeLayout(true);
+        _glyphButtonPanel.ResumeLayout(true);
+        editLayout.ResumeLayout(true);
+        rightLayout.ResumeLayout(true);
+        leftLayout.ResumeLayout(true);
+        mainLayout.ResumeLayout(true);
     }
 
     // General tab fields
@@ -635,6 +716,9 @@ partial class MainStatsPanel
     private Button _unitsMaxBtn = null!;
     private Button _nanitesMaxBtn = null!;
     private Button _quicksilverMaxBtn = null!;
+    private TextBox _salvagedField = null!;
+    private Button _salvagedBtn = null!;
+    private Label _salvagedLabel = null!;
     private TextBox _saveNameField = null!;
     private TextBox _saveSummaryField = null!;
     private TextBox _playTimeField = null!;

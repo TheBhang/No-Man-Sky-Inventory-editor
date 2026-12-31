@@ -14,16 +14,36 @@ internal static class DpiScaling
     /// </summary>
     internal static void Initialize(Form form)
     {
-        Suspend(form);
-        Configure(form);
-        Resume(form);
+        RunSuspended(form, () => Configure(form));
     }
 
-    private static void Suspend(Control control)
+    /// <summary>
+    /// Runs a change that touches many controls with layout switched off in the whole tree,
+    /// then lays out each container once. Without this every changed text or size lays out
+    /// all the containers above it again.
+    /// </summary>
+    internal static void RunSuspended(Control root, Action change)
+    {
+        var controls = new List<Control>();
+        Suspend(root, controls);
+        try
+        {
+            change();
+        }
+        finally
+        {
+            // Innermost first, so a parent is laid out only after its children have their size.
+            for (int i = controls.Count - 1; i >= 0; i--)
+                controls[i].ResumeLayout(true);
+        }
+    }
+
+    private static void Suspend(Control control, List<Control> controls)
     {
         control.SuspendLayout();
+        controls.Add(control);
         foreach (Control child in control.Controls)
-            Suspend(child);
+            Suspend(child, controls);
     }
 
     private static void Configure(Control control)
@@ -48,12 +68,5 @@ internal static class DpiScaling
         }
         foreach (Control child in control.Controls)
             Configure(child);
-    }
-
-    private static void Resume(Control control)
-    {
-        control.ResumeLayout(true);
-        foreach (Control child in control.Controls)
-            Resume(child);
     }
 }

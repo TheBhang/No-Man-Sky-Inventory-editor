@@ -65,6 +65,7 @@ partial class SettlementPanel
             RowCount = 3,
             Padding = new Padding(10)
         };
+        mainLayout.SuspendLayout();
         mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // Top controls
         mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // TabControl fills remaining
         mainLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // Bottom info
@@ -78,6 +79,7 @@ partial class SettlementPanel
             Padding = new Padding(0),
             Margin = new Padding(0, 0, 0, 5)
         };
+        topLayout.SuspendLayout();
 
         int topRow = 0;
 
@@ -98,6 +100,7 @@ partial class SettlementPanel
             ColumnCount = 3,
             RowCount = 1
         };
+        headerStrip.SuspendLayout();
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         headerStrip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -123,6 +126,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(0, 0, 0, 5)
         };
+        selectorPanel.SuspendLayout();
         _settlementSelector = new ComboBox { Width = 300, DropDownStyle = ComboBoxStyle.DropDownList };
         _settlementSelector.SelectedIndexChanged += OnSettlementSelected;
         _deleteSettlementBtn = new Button { Text = "Delete Settlement", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
@@ -179,14 +183,15 @@ partial class SettlementPanel
         mainLayout.Controls.Add(topLayout, 0, 0);
 
         // ===== TabControl with three tabs =====
-        _tabControl = new TabControl
+        _tabControl = new DoubleBufferedTabControl
         {
             Dock = DockStyle.Fill,
-            Padding = new System.Drawing.Point(12, 4),
         };
 
         // --- Tab 1: Stats & Perks ---
         var statsPerksTab = new TabPage("Stats && Perks") { AutoScroll = true };
+        // A narrow window scrolls sideways instead of hiding the perks at the right.
+        statsPerksTab.HandleCreated += (_, _) => statsPerksTab.AutoScrollMinSize = new Size(LogicalToDeviceUnits(860), 0);
 
         // 2-column form layout: narrow left (Name/Seed/Stats/Decision) + wide right (Perks 1-18)
         var formPanel = new TableLayoutPanel
@@ -196,6 +201,7 @@ partial class SettlementPanel
             AutoSize = true,
             Padding = new Padding(0, 0, 0, 10)
         };
+        formPanel.SuspendLayout();
         formPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 510));
         formPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -207,6 +213,7 @@ partial class SettlementPanel
             AutoSize = true,
             Margin = new Padding(0, 0, 12, 0)
         };
+        leftPanel.SuspendLayout();
         leftPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         leftPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         int leftRow = 0;
@@ -231,6 +238,7 @@ partial class SettlementPanel
             Padding = Padding.Empty,
             Margin = Padding.Empty,
         };
+        seedPanel.SuspendLayout();
         seedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         seedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         seedPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -391,6 +399,7 @@ partial class SettlementPanel
             Padding = Padding.Empty,
             Margin = Padding.Empty,
         };
+        missionSeedPanel.SuspendLayout();
         missionSeedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         missionSeedPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         missionSeedPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -418,6 +427,7 @@ partial class SettlementPanel
             ColumnCount = 2,
             AutoSize = true
         };
+        rightPanel.SuspendLayout();
         rightPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         rightPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         int rightRow = 0;
@@ -511,6 +521,7 @@ partial class SettlementPanel
             AutoSize = true,
             Padding = new Padding(5)
         };
+        productionLayout.SuspendLayout();
 
         _productionHeaderLabel = new Label
         {
@@ -592,6 +603,7 @@ partial class SettlementPanel
             AutoSize = true,
             Padding = new Padding(5)
         };
+        buildingLayout.SuspendLayout();
         int bRow = 0;
 
         _buildingStatesHeaderLabel = new Label
@@ -618,6 +630,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(0, 0, 0, 5)
         };
+        buildingHeaderPanel.SuspendLayout();
         buildingHeaderPanel.Controls.Add(_buildingStatesHeaderLabel);
         buildingHeaderPanel.Controls.Add(_buildingStatesExperimentalWarningLabel);
 
@@ -640,6 +653,7 @@ partial class SettlementPanel
             AutoSize = true,
             Padding = new Padding(0)
         };
+        bsGrid.SuspendLayout();
         for (int c = 0; c < bCols; c++)
             bsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / bCols));
 
@@ -735,6 +749,7 @@ partial class SettlementPanel
             AutoSize = true,
             Padding = new Padding(5)
         };
+        editorLayout.SuspendLayout();
         int eRow = 0;
 
         _editorHeaderLabel = new Label
@@ -761,6 +776,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(0, 0, 0, 5)
         };
+        editorHeaderPanel.SuspendLayout();
         editorHeaderPanel.Controls.Add(_editorHeaderLabel);
         editorHeaderPanel.Controls.Add(_editorExperimentalWarningLabel);
 
@@ -775,6 +791,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(0, 0, 0, 5)
         };
+        editorTopPanel.SuspendLayout();
         _editorSlotLabel = new Label { Text = "Slot:", AutoSize = true, Padding = new Padding(0, 5, 4, 0) };
         editorTopPanel.Controls.Add(_editorSlotLabel);
         _editorSlotSelector = new InvariantNumericTextBox { Minimum = 1, Maximum = SettlementLogic.BuildingStateSlotCount, NumericValue = 1, Width = 60 };
@@ -801,6 +818,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(0, 0, 0, 5)
         };
+        classStatePanel.SuspendLayout();
         _editorClassDisplayLabel = new Label { Text = "Class:", AutoSize = true, Padding = new Padding(0, 0, 4, 0) };
         _editorClassValueLabel = new Label { Text = "-", AutoSize = true, Font = new System.Drawing.Font(SystemFonts.DefaultFont, FontStyle.Bold), Padding = new Padding(0, 0, 16, 0) };
         _editorStateDisplayLabel = new Label { Text = "State:", AutoSize = true, Padding = new Padding(0, 0, 4, 0) };
@@ -822,6 +840,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(16, 0, 0, 5)
         };
+        initPanel.SuspendLayout();
         _editorInitCheckboxes = new CheckBox[SettlementLogic.SettlementBuildingState.InitPhaseCount];
         for (int i = 0; i < SettlementLogic.SettlementBuildingState.InitPhaseCount; i++)
         {
@@ -845,6 +864,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(16, 0, 0, 5)
         };
+        upgradePanel.SuspendLayout();
         _editorUpgradeCheckboxes = new CheckBox[SettlementLogic.SettlementBuildingState.UpgradePhaseCount];
         for (int i = 0; i < SettlementLogic.SettlementBuildingState.UpgradePhaseCount; i++)
         {
@@ -869,6 +889,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(16, 0, 0, 5)
         };
+        tierPanel.SuspendLayout();
         _editorTierCheckboxes = new CheckBox[SettlementLogic.SettlementBuildingState.TierBitCount];
         _editorTierInlineLabels = new Label[3];
         string[] tierGroupLabels = { "B Tier:", "A Tier:", "S Tier:" };
@@ -914,6 +935,7 @@ partial class SettlementPanel
             FlowDirection = FlowDirection.LeftToRight,
             Padding = new Padding(16, 0, 0, 5)
         };
+        flagsPanel.SuspendLayout();
         _editorFlagCheckboxes = new CheckBox[SettlementLogic.SettlementBuildingState.FlagBitCount];
         string[] flagLabels = { "Class Active", "B Class Unveiled", "A Class Unveiled", "S Class Unveiled" };
         for (int i = 0; i < 4; i++)
@@ -943,6 +965,7 @@ partial class SettlementPanel
             Padding = new Padding(0),
             Margin = new Padding(0, 5, 0, 0)
         };
+        bottomLayout.SuspendLayout();
 
         _infoLabel = new Label
         {
@@ -980,6 +1003,29 @@ partial class SettlementPanel
         })
             picker.ValueChanged += (s, e) => RaiseDataModified();
 
+        // The containers were suspended while being filled; lay each one out once, innermost first.
+        bottomLayout.ResumeLayout(true);
+        flagsPanel.ResumeLayout(true);
+        tierPanel.ResumeLayout(true);
+        upgradePanel.ResumeLayout(true);
+        initPanel.ResumeLayout(true);
+        classStatePanel.ResumeLayout(true);
+        editorTopPanel.ResumeLayout(true);
+        editorHeaderPanel.ResumeLayout(true);
+        editorLayout.ResumeLayout(true);
+        bsGrid.ResumeLayout(true);
+        buildingHeaderPanel.ResumeLayout(true);
+        buildingLayout.ResumeLayout(true);
+        productionLayout.ResumeLayout(true);
+        rightPanel.ResumeLayout(true);
+        missionSeedPanel.ResumeLayout(true);
+        seedPanel.ResumeLayout(true);
+        leftPanel.ResumeLayout(true);
+        formPanel.ResumeLayout(true);
+        selectorPanel.ResumeLayout(true);
+        headerStrip.ResumeLayout(true);
+        topLayout.ResumeLayout(true);
+        mainLayout.ResumeLayout(true);
         ResumeLayout(false);
         PerformLayout();
     }

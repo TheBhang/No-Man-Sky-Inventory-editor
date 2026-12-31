@@ -113,6 +113,17 @@ internal static class StarshipLogic
         return (UiStrings.Get("common.unknown"), UiStrings.Format("common.max_supported", "?"), UiStrings.Format("common.max_supported", "10x6"));
     }
 
+    /// <summary>Rows of the largest cargo grid the ship type officially has.</summary>
+    internal static int GetCargoRows(string filename)
+    {
+        const int common = 10;
+        string? size = ShipInfo.TryGetValue(filename, out var info) ? info.CargoDimensions
+            : ShipInfo.Values.FirstOrDefault(e => e.Keywords.Any(k => filename.Contains(k, StringComparison.OrdinalIgnoreCase))).CargoDimensions;
+        // "10x12" or "10x10 + 5"
+        string? rows = size?.Split('x').ElementAtOrDefault(1)?.Split(' ')[0];
+        return int.TryParse(rows, out int count) ? count : common;
+    }
+
     /// <summary>
     /// Gets the display name for a ship type given its resource filename.
     /// </summary>

@@ -1,0 +1,719 @@
+[
+	{
+		"ProductId": "EXPD_SHIP01",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTERCLASSICGOLD.SCENE.MBIN",
+		"Seed": "0x1"
+	},
+	{
+		"ProductId": "EXPD_SHIP12",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/WRACER.SCENE.MBIN",
+		"Seed": "0x6"
+	},
+	{
+		"ProductId": "EXPD_ATLASSTAFF",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/STAFFMULTITOOLATLAS.SCENE.MBIN",
+		"Seed": "0x0",
+		"WeaponClass": 9
+	},
+	{
+		"ProductId": "EXPD_SHIP16",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/SPOOKSHIP.SCENE.MBIN",
+		"Seed": "0x0"
+	},
+	{
+		"ProductId": "EXPD_STAFF_17",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/STAFFMULTITOOLRUIN.SCENE.MBIN",
+		"Seed": "0x0",
+		"WeaponClass": 9
+	},
+	{
+		"ProductId": "EXPD_SHIP17",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/S-CLASS/BIOPARTS/BIOFIGHTER.SCENE.MBIN",
+		"Seed": "0x0"
+	},
+	{
+		"ProductId": "EXPD_STAFF_18",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/STAFFMULTITOOLBONE.SCENE.MBIN",
+		"Seed": "0x0",
+		"WeaponClass": 9
+	},
+	{
+		"ProductId": "SWARM_GUN",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/SWARMMULTITOOL.SCENE.MBIN",
+		"Seed": "0x0",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "EXPD_GUN23",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/RETROMULTITOOL.SCENE.MBIN",
+		"Seed": "0x0",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "EXPD_SHIP23A",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/RASAMAMAGOLD.SCENE.MBIN",
+		"Seed": "0x0"
+	},
+	{
+		"ProductId": "EXPD_SHIP23B",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/VINTAGEINTERCEPTOR.SCENE.MBIN",
+		"Seed": "0x0"
+	},
+	{
+		"ProductId": "EXPD_SHIP09",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/VRSPEEDER.SCENE.MBIN",
+		"Seed": "0x1"
+	},
+	{
+		"ProductId": "SWITCH_SHIP01",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTERSPECIALSWITCH.SCENE.MBIN",
+		"Seed": "0x1"
+	},
+	{
+		"ProductId": "TGA_SHIP01",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/WRACERSE.SCENE.MBIN",
+		"Seed": "0x6"
+	},
+	{
+		"ProductId": "SWITCH_GUN01",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/SWITCHMULTITOOL.SCENE.MBIN",
+		"Seed": "0xFF33308A268DE488",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_SHIP01",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0xF437579A7A76D819"
+	},
+	{
+		"ProductId": "TWITCH_SHIP02",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x6FF7793FBC58837"
+	},
+	{
+		"ProductId": "TWITCH_SHIP03",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0xBCEF59E1A64E28DC"
+	},
+	{
+		"ProductId": "TWITCH_SHIP04",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x9557186C7D37C2EC"
+	},
+	{
+		"ProductId": "TWITCH_SHIP05",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SHUTTLE/SHUTTLE_PROC.SCENE.MBIN",
+		"Seed": "0x9E58062EEDC436B"
+	},
+	{
+		"ProductId": "TWITCH_SHIP06",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SHUTTLE/SHUTTLE_PROC.SCENE.MBIN",
+		"Seed": "0xEACE5BEA27F0A3CC"
+	},
+	{
+		"ProductId": "TWITCH_SHIP07",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0xAB8668AAA38F66CF"
+	},
+	{
+		"ProductId": "TWITCH_SHIP08B",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x94B00527B67F46EF"
+	},
+	{
+		"ProductId": "TWITCH_SHIP09",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x3A8B8466974433AA"
+	},
+	{
+		"ProductId": "TWITCH_SHIP10",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x19036EFEDEA6E86D"
+	},
+	{
+		"ProductId": "TWITCH_SHIP11",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0xF7EC41012FFEC6BC"
+	},
+	{
+		"ProductId": "TWITCH_SHIP12",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0x536F237637EBCAA7"
+	},
+	{
+		"ProductId": "TWITCH_SHIP13",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x513AB73275CAF6DD"
+	},
+	{
+		"ProductId": "TWITCH_SHIP14",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SHUTTLE/SHUTTLE_PROC.SCENE.MBIN",
+		"Seed": "0x4270E4BCA7042EC8"
+	},
+	{
+		"ProductId": "TWITCH_SHIP15",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0xF4B2A87844DA5EEE"
+	},
+	{
+		"ProductId": "TWITCH_SHIP16",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0xC765B3085BEFD516"
+	},
+	{
+		"ProductId": "TWITCH_SHIP17",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x6DB8AB2CD03AB874"
+	},
+	{
+		"ProductId": "TWITCH_SHIP18",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0xBAA067A479806A1C"
+	},
+	{
+		"ProductId": "TWITCH_SHIP19",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x1334D105E9ED0B3B"
+	},
+	{
+		"ProductId": "TWITCH_SHIP20",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x9D741C0A870268CE"
+	},
+	{
+		"ProductId": "TWITCH_SHIP21",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x19036EFEDEA6E86D"
+	},
+	{
+		"ProductId": "TWITCH_SHIP22",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0xABA8968EB34EC301"
+	},
+	{
+		"ProductId": "TWITCH_SHIP23",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0x96151ACDE144FA74"
+	},
+	{
+		"ProductId": "TWITCH_SHIP24",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x3E712C27F8A4255C"
+	},
+	{
+		"ProductId": "TWITCH_SHIP25",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x771E56C789FDD327"
+	},
+	{
+		"ProductId": "TWITCH_SHIP26",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0x9E23B52B714DFA2F"
+	},
+	{
+		"ProductId": "TWITCH_SHIP27",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SAILSHIP/SAILSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x1394055354328D83"
+	},
+	{
+		"ProductId": "TWITCH_SHIP28",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SAILSHIP/SAILSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x540AB31E121E3147"
+	},
+	{
+		"ProductId": "TWITCH_SHIP29",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0xC200007E11C5C630"
+	},
+	{
+		"ProductId": "TWITCH_SHIP30",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x167A726F28DA2937"
+	},
+	{
+		"ProductId": "TWITCH_SHIP31",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0xBD0600881E28957B"
+	},
+	{
+		"ProductId": "TWITCH_SHIP32",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x51B29E0AA1CF60D6"
+	},
+	{
+		"ProductId": "TWITCH_SHIP33",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x5AD2BF6E1665688E"
+	},
+	{
+		"ProductId": "TWITCH_SHIP34",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0xD211CEAE1460D02B"
+	},
+	{
+		"ProductId": "TWITCH_SHIP35",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x68D88885C712EC5C"
+	},
+	{
+		"ProductId": "TWITCH_SHIP36",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0xC3C01A05BE14CA3C"
+	},
+	{
+		"ProductId": "TWITCH_SHIP37",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x57DC3A2A7E7AE7A1"
+	},
+	{
+		"ProductId": "TWITCH_SHIP38",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SHUTTLE/SHUTTLE_PROC.SCENE.MBIN",
+		"Seed": "0xC23C059E2C6CE4A0"
+	},
+	{
+		"ProductId": "TWITCH_SHIP39",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x67BABE2F5241D0AD"
+	},
+	{
+		"ProductId": "TWITCH_SHIP40",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0xDE8394A01CD76DB8"
+	},
+	{
+		"ProductId": "TWITCH_SHIP41",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SHUTTLE/SHUTTLE_PROC.SCENE.MBIN",
+		"Seed": "0x41DA9F9B209CD17F"
+	},
+	{
+		"ProductId": "TWITCH_SHIP42",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SAILSHIP/SAILSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x89456E26E2F99456"
+	},
+	{
+		"ProductId": "TWITCH_SHIP43",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0xC07E94F65B7605D5"
+	},
+	{
+		"ProductId": "TWITCH_SHIP44",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x88D50D4BFA0112BF"
+	},
+	{
+		"ProductId": "TWITCH_SHIP45",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x7C055C956DDB8B97"
+	},
+	{
+		"ProductId": "TWITCH_SHIP46",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0xC033A5A1C494CC47"
+	},
+	{
+		"ProductId": "TWITCH_SHIP47",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SHUTTLE/SHUTTLE_PROC.SCENE.MBIN",
+		"Seed": "0x9F9617DB559985F6"
+	},
+	{
+		"ProductId": "TWITCH_SHIP48",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0x684EB0D916D49D15"
+	},
+	{
+		"ProductId": "TWITCH_SHIP49",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0x1F9A97546A7C324D"
+	},
+	{
+		"ProductId": "TWITCH_SHIP50",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x719AABAA5A118FD9"
+	},
+	{
+		"ProductId": "TWITCH_SHIP51",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x37CF937659308287"
+	},
+	{
+		"ProductId": "TWITCH_SHIP52",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SHUTTLE/SHUTTLE_PROC.SCENE.MBIN",
+		"Seed": "0x869B6555F736421F"
+	},
+	{
+		"ProductId": "TWITCH_SHIP53",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0xB5D75D972EB73233"
+	},
+	{
+		"ProductId": "TWITCH_SHIP54",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SAILSHIP/SAILSHIP_PROC.SCENE.MBIN",
+		"Seed": "0xA596E05482C352E4"
+	},
+	{
+		"ProductId": "TWITCH_SHIP55",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x3EDA553465D9A643"
+	},
+	{
+		"ProductId": "TWITCH_SHIP56",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x3997B670CCA1B1E1"
+	},
+	{
+		"ProductId": "TWITCH_SHIP57",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0xEE5F2072FDF5FEF5"
+	},
+	{
+		"ProductId": "TWITCH_SHIP58",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0x712247228CE03300"
+	},
+	{
+		"ProductId": "TWITCH_SHIP59",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0x1DB60731CDDF0147"
+	},
+	{
+		"ProductId": "TWITCH_SHIP60",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x70889D095883B044"
+	},
+	{
+		"ProductId": "TWITCH_SHIP61",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN",
+		"Seed": "0xFA305F729FA81030"
+	},
+	{
+		"ProductId": "TWITCH_SHIP62",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0x593AF24C47691F8F"
+	},
+	{
+		"ProductId": "TWITCH_SHIP63",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SHUTTLE/SHUTTLE_PROC.SCENE.MBIN",
+		"Seed": "0xFC5C0618C0AB64AA"
+	},
+	{
+		"ProductId": "TWITCH_SHIP64",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/SCIENTIFIC/SCIENTIFIC_PROC.SCENE.MBIN",
+		"Seed": "0x9A660EC8D70AD098"
+	},
+	{
+		"ProductId": "TWITCH_SHIP65",
+		"Kind": "Starship",
+		"Filename": "MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN",
+		"Seed": "0x2A3AA3CBDF734375"
+	},
+	{
+		"ProductId": "TWITCH_GUN01",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x7E9896D06EF5510A",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_GUN02",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x33156C44DD934D25",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN03",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x8F2D0700120E1149",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN04",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xFB8D9BA3FC5021F",
+		"WeaponClass": 2
+	},
+	{
+		"ProductId": "TWITCH_GUN05",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x73DD2FD7DE1FFD45",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_GUN06",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xE6CF81F36C74FDAC",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN07",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xE2EE0370320FB3FA",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN08",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xB300EE43C8B91F99",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN09",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xF7D2C32AE91F1009",
+		"WeaponClass": 3
+	},
+	{
+		"ProductId": "TWITCH_GUN10",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x376D40AD9A16D7CF",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_GUN11",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x79ADD444E3D1111F",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN12",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x8EF571AD4B7BBA04",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN13",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xC6E5F5A12C6E1D3E",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_GUN14",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xD6FAA69D56B554C6",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN15",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xD2F1A4521641049F",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_GUN16",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xCF48EC050E92ECA7",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN17",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x86348ED4E87C52C1",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN18",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x44976AF3DAED7C66",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN19",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xEB43BFAA152B0D7D",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN20",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x476A07987D729362",
+		"WeaponClass": 3
+	},
+	{
+		"ProductId": "TWITCH_GUN21",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xC715094C3FD52600",
+		"WeaponClass": 2
+	},
+	{
+		"ProductId": "TWITCH_GUN22",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xE49B8987A360BB3A",
+		"WeaponClass": 3
+	},
+	{
+		"ProductId": "TWITCH_GUN23",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/STAFFMULTITOOL.SCENE.MBIN",
+		"Seed": "0xF5CAA258C27B865A",
+		"WeaponClass": 9
+	},
+	{
+		"ProductId": "TWITCH_GUN24",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xD78DD145EB4CBF1",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN25",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x95A3F7B6C1F052B4",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN26",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xF9099528B572DF9F",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_GUN27",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xACADADA54E0ABE6A",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN28",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xB411529BF912C034",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_GUN29",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xA021F802855038D0",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN30",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x6E7B0F0CD35BED5",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN31",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x67C55A5D36C23EDC",
+		"WeaponClass": 1
+	},
+	{
+		"ProductId": "TWITCH_GUN32",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0xBBF92626EA7E644A",
+		"WeaponClass": 0
+	},
+	{
+		"ProductId": "TWITCH_GUN33",
+		"Kind": "Multitool",
+		"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+		"Seed": "0x4CE76CF2B6B8E4BB",
+		"WeaponClass": 0
+	}
+]
