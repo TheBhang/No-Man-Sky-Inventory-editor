@@ -34,6 +34,40 @@ public partial class MainFormResources
         var tech = save.GetObject("PlayerStateData")!.GetObject("Inventory_TechOnly")!;
         tech.GetArray("Slots")!.Add(UpgradeLogic.NewSlot("JET1", "Technology", 80, 100, 0, 0));
         tech.GetArray("Slots")!.Add(UpgradeLogic.NewSlot("UP_JET4#00001", "Technology", -1, 0, 2, 0));
+        var player = save.GetObject("PlayerStateData")!;
+        var cargo = player.GetObject("Inventory")!;
+        cargo.Set("Width", 10);
+        cargo.Set("Height", 5);
+        var valid = new JsonArray();
+        for (int i = 0; i < 44; i++)
+        {
+            var position = new JsonObject();
+            position.Add("X", i % 10);
+            position.Add("Y", i / 10);
+            valid.Add(position);
+        }
+        cargo.Set("ValidSlotIndices", valid);
+        int n = 0;
+        foreach (var id in new[] { "FUEL1", "FUEL2", "OXYGEN", "CATALYST1", "LAND1", "LAND2", "STELLAR2",
+            "CAVE1", "ROCKETSUB", "SILHAP", "ASTEROID1", "ASTEROID2", "ASTEROID3", "WATER1", "COLD1" })
+        {
+            cargo.GetArray("Slots")!.Add(UpgradeLogic.NewSlot(id, "Substance", 150 + n * 530, 9999, n % 10, n / 10));
+            n++;
+        }
+        cargo.GetArray("Slots")!.Add(UpgradeLogic.NewSlot("CASING", "Product", 10, 20, 5, 1));
+        var tool = player.GetArray("Multitools")!.GetObject(0)!;
+        tool.Set("Seed", JsonObject.Parse("""{"S":[true,"0x1"]}""").GetArray("S"));
+        tool.Set("Store", tech.DeepClone());
+        var ship = player.GetArray("ShipOwnership")!.GetObject(0)!;
+        ship.Set("Resource", JsonObject.Parse("""{"Filename":"MODELS/COMMON/SPACECRAFT/FIGHTERS/FIGHTER_PROC.SCENE.MBIN","Seed":[true,"0x1234"]}"""));
+        ship.Set("Inventory", cargo.DeepClone());
+        ship.Set("Inventory_TechOnly", tech.DeepClone());
+        player.Set("FreighterInventory", cargo.DeepClone());
+        player.Set("FreighterInventory_TechOnly", tech.DeepClone());
+        player.Set("Chest1Inventory", cargo.DeepClone());
+        var vehicles = new JsonArray();
+        vehicles.Add(ship.DeepClone());
+        player.Set("VehicleOwnership", vehicles);
         _currentSaveData = save;
         _loadedTabIndices.Add(OverviewTab);
         _rawJsonPanel.CaptureSavedBaseline(save, null);
@@ -75,6 +109,49 @@ public partial class MainFormResources
             using var image = new Bitmap(Width, Height);
             DrawToBitmap(image, new Rectangle(0, 0, Width, Height));
             image.Save($"overview-{theme}.png", System.Drawing.Imaging.ImageFormat.Png);
+        }
+        Directory.CreateDirectory("audit");
+        int number = 0;
+        void Inspect(Control root, string path)
+        {
+            if (root is TabControl tabs)
+            {
+                for (int i = 0; i < tabs.TabCount; i++)
+                {
+                    tabs.SelectedIndex = i;
+                    Application.DoEvents();
+                    if (tabs.SelectedTab != null) Inspect(tabs.SelectedTab, path + " / " + tabs.SelectedTab.Text);
+                }
+                return;
+            }
+            var children = root.Controls.Cast<Control>().Where(c => c.Visible && HasTabs(c)).ToList();
+            if (children.Count > 0)
+            {
+                foreach (var child in children) Inspect(child, path);
+                return;
+            }
+            string file = $"audit/{++number:D3}";
+            using var capture = new Bitmap(Width, Height);
+            DrawToBitmap(capture, new Rectangle(0, 0, Width, Height));
+            capture.Save(file + ".png", System.Drawing.Imaging.ImageFormat.Png);
+            File.AppendAllText("audit/report.txt", file + " " + path + Environment.NewLine);
+        }
+
+        static bool HasTabs(Control root) => root is TabControl || root.Controls.Cast<Control>().Any(c => c.Visible && HasTabs(c));
+        ThemeManager.SetTheme(AppTheme.Dark);
+        Size = new Size(1400, 900);
+        for (int i = 0; i < _tabControl.TabCount; i++)
+        {
+            var before = save.DeepClone();
+            _navigation.SelectPage(i);
+            _tabControl.SelectedIndex = i;
+            Application.DoEvents();
+            Inspect(_tabControl.SelectedTab!, _tabControl.SelectedTab!.Text);
+            SyncAllPanelData(writeSettings: false);
+            var changes = SaveSafetyLogic.Compare(before, save, 15, out int total);
+            if (total > 0)
+                File.AppendAllText("audit/report.txt", $"Page {i} changed {total} fields: " +
+                    string.Join(", ", changes.Select(c => c.Path)) + Environment.NewLine);
         }
     }
 }
