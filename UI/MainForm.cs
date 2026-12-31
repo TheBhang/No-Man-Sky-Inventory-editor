@@ -16,10 +16,10 @@ namespace NMSE.UI;
 
 public partial class MainFormResources : Form
 {
-    public const string AppName = "NMSE (NO MAN'S SAVE EDITOR)";
+    public const string AppName = "No Man Sky - Inventory editor";
     // VerMajor, VerMinor, VerPatch and SuppGameRel are generated from version.json into BuildInfo.g.cs
     public const string IconPath = "Resources/app/NMSE.ico";
-    public const string GitHubUrl = "https://github.com/TheBhang/NMSE-CZ";
+    public const string GitHubUrl = "https://github.com/TheBhang/No-Man-Sky-Inventory-editor";
     public const string ReleaseNotesUrl = "https://github.com/vectorcmdr/NMSE/releases/latest";
     public const string SponsorUrl = "https://github.com/sponsors/vectorcmdr";
     public const string GitHubCreatorUrl = "https://github.com/vectorcmdr";
@@ -338,7 +338,7 @@ public partial class MainFormResources : Form
         BackColor = SystemColors.Control;
         DoubleBuffered = true;
         AutoScaleMode = AutoScaleMode.Font;
-        Text = $"{AppName} - Build {VerMajor}.{VerMinor}.{VerPatch} ({SuppGameRel}) - upravená verze";
+        Text = $"{AppName} - Build {VerMajor}.{VerMinor}.{VerPatch} ({SuppGameRel}) - upravená verze NMSE";
         ClientSize = new Size(1280, 800);
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(960, 600);
@@ -4298,7 +4298,7 @@ public partial class MainFormResources : Form
 
         var infoLabel = new Label
         {
-            Text     = $"{AppName}\n{VerMajor}.{VerMinor}.{VerPatch} ({SuppGameRel})\n\nby vector_cmdr",
+            Text     = $"{AppName}\n{VerMajor}.{VerMinor}.{VerPatch} ({SuppGameRel})\n\nBased on NMSE by vector_cmdr",
             AutoSize = true,
             Margin   = new Padding(0, 0, 20, 8),
         };

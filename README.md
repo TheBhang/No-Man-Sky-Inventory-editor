@@ -1,4 +1,4 @@
-# NMSE CZ
+# No Man Sky - Inventory editor
 
 Český editor savů pro **No Man's Sky** (7.16 Forsaken & Holiday) na Windows. Zdarma a s otevřeným kódem.
 
@@ -39,7 +39,7 @@ dotnet test NMSE.Tests/NMSE.Tests.csproj
 
 ## Původ a licence
 
-NMSE CZ je upravená verze editoru [**NMSE** od vectorcmdr](https://github.com/vectorcmdr/NMSE) a jeho přispěvatelů, vychází z verze 1.7.4 (commit `6186f8c`). Většina programu je jejich práce. Tahle verze není oficiální, její chyby proto hlaste tady, ne autorovi originálu. Původní popis je v [README-NMSE.md](README-NMSE.md).
+**No Man Sky - Inventory editor** je upravená verze editoru [**NMSE** od vectorcmdr](https://github.com/vectorcmdr/NMSE) a jeho přispěvatelů, vychází z verze 1.7.4 (commit `6186f8c`). Většina programu je jejich práce. Tahle verze není oficiální, její chyby proto hlaste tady, ne autorovi originálu. Původní popis je v [README-NMSE.md](README-NMSE.md).
 
 Úpravy (31. 12. 2026, seznam v [UPRAVY.md](UPRAVY.md)) vznikly s pomocí AI (Claude).
 
@@ -47,4 +47,4 @@ Licence je [AGPL-3.0](LICENSE) jako u originálu. Podle autora NMSE se nevztahuj
 
 ---
 
-**English:** NMSE CZ is an unofficial modified version of [NMSE](https://github.com/vectorcmdr/NMSE) by vectorcmdr and contributors: Czech translation, a reworked UI, one-click upgrades, supplies, a look gallery, mission tools and safer saving. The English UI is included (menu *Language* / *Jazyk*). Licensed under AGPL-3.0; please report bugs of this version here, not upstream.
+**English:** No Man Sky - Inventory editor is an unofficial modified version of [NMSE](https://github.com/vectorcmdr/NMSE) by vectorcmdr and contributors: Czech translation, a reworked UI, one-click upgrades, supplies, a look gallery, mission tools and safer saving. The English UI is included (menu *Language* / *Jazyk*). Licensed under AGPL-3.0; please report bugs of this version here, not upstream.
