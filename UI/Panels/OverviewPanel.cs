@@ -5,7 +5,6 @@ using System.Drawing.Drawing2D;
 using NMSE.Data;
 using NMSE.Models;
 using NMSE.UI.Controls;
-using NMSE.UI.Util;
 
 namespace NMSE.UI.Panels;
 
@@ -39,7 +38,7 @@ internal sealed class OverviewPanel : UserControl
         SuspendLayout();
         AutoScroll = true;
         _title = new Label { AutoSize = true, Margin = new Padding(6, 0, 6, 0) };
-        FontManager.ApplyFont(_title, 20F, FontStyle.Bold);
+        _title.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
         _texts.Add((_title, "overview.title"));
         _subtitle = new Label { AutoSize = true, Margin = new Padding(8, 0, 6, 6) };
 
@@ -90,7 +89,7 @@ internal sealed class OverviewPanel : UserControl
         int width = Math.Max(1, ClientSize.Width - _cards.Padding.Horizontal - LogicalToDeviceUnits(16));
         _actions.MaximumSize = new Size(width, 0);
         _subtitle.MaximumSize = new Size(width, 0);
-        bool narrow = width < LogicalToDeviceUnits(820);
+        bool narrow = width < LogicalToDeviceUnits(664);
         if (_singleColumn == narrow) return;
         _singleColumn = narrow;
         _cards.SuspendLayout();
@@ -218,7 +217,7 @@ internal sealed class OverviewPanel : UserControl
     private Button Button(Button button, string key, Action click)
     {
         button.AutoSize = true;
-        button.Padding = new Padding(11, 5, 11, 5);
+        button.Padding = new Padding(8, 4, 8, 4);
         button.Cursor = Cursors.Hand;
         button.Margin = new Padding(0, 0, 8, 5);
         button.Click += (_, _) => click();
@@ -231,13 +230,13 @@ internal sealed class OverviewPanel : UserControl
         var card = new Surface
         {
             Tag = "theme:card", ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Dock = DockStyle.Fill, Padding = new Padding(18, 12, 18, 10), Margin = new Padding(7),
+            Dock = DockStyle.Fill, Padding = new Padding(14, 10, 14, 8), Margin = new Padding(7),
         };
         card.SuspendLayout();
         card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var title = new Label { AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
-        FontManager.ApplyFont(title, 11F, FontStyle.Bold);
+        title.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
         _texts.Add((title, titleKey));
         var heading = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 6) };
         var emblem = new Emblem(titleKey) { Size = new Size(38, 38), Margin = new Padding(0, 0, 10, 0) };
@@ -254,6 +253,7 @@ internal sealed class OverviewPanel : UserControl
             _values[key] = value;
             if (key is "units" or "nanites" or "quicksilver" or "salvaged")
             {
+                value.Dispose();
                 var link = new LinkLabel { AutoSize = true, Margin = new Padding(0, 3, 0, 3), LinkBehavior = LinkBehavior.HoverUnderline };
                 link.LinkClicked += (_, _) =>
                 {
@@ -261,12 +261,12 @@ internal sealed class OverviewPanel : UserControl
                     else BalanceRequested?.Invoke(key);
                 };
                 _values[key] = value = link;
-                FontManager.ApplyFont(value, 10F, FontStyle.Bold);
+                value.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             }
             if (key is "ship_class" or "tool_class") value.Tag = "grade";
             if (rows.Length > 1)
             {
-                var caption = new Label { AutoSize = true, Margin = new Padding(0, 3, 18, 3) };
+                var caption = new Label { AutoSize = true, Margin = new Padding(0, 3, 10, 3) };
                 _texts.Add((caption, "overview." + key));
                 card.Controls.Add(caption, 0, row);
                 card.Controls.Add(value, 1, row++);

@@ -39,6 +39,11 @@ public partial class MainFormResources
         _rawJsonPanel.CaptureSavedBaseline(save, null);
         UpdateEditorLockState();
         _foldersButton.Checked = false;
+        _saveButton.Enabled = true;
+        _saveSlotCombo.Items.Add("Voyager");
+        _saveSlotCombo.SelectedIndex = 0;
+        _saveFileCombo.Items.Add("save.hg");
+        _saveFileCombo.SelectedIndex = 0;
         LoadPanelForTab(OverviewTab);
         StartHistory();
         var original = save.ToString();
@@ -51,14 +56,16 @@ public partial class MainFormResources
         ApplyToolChanges("layout.applied", 1);
         var optimized = save.ToString();
         if (optimized == original) throw new Exception("No layout change");
-        NavigateHistory(-1);
+        _stepBack.PerformClick();
         if (save.ToString() != original || _hasUnsavedChanges) throw new Exception("Undo failed");
-        NavigateHistory(1);
+        _stepForward.PerformClick();
         if (save.ToString() != optimized || !_hasUnsavedChanges) throw new Exception("Redo failed");
         using var review = new EditReviewDialog(_history);
         review.Show();
         Application.DoEvents();
         review.Hide();
+        using var upgrades = new UpgradeDialog(save.GetObject("PlayerStateData")!, _database, UpgradeTarget.Exosuit);
+        using var supplies = new SuppliesDialog(save.GetObject("PlayerStateData")!, _database);
         WindowState = FormWindowState.Normal;
         foreach (var (theme, width) in new[] { (AppTheme.Dark, 1360), (AppTheme.Light, 980) })
         {

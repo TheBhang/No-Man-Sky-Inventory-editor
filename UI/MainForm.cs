@@ -527,6 +527,11 @@ public partial class MainFormResources : Form
         _toolStrip2.Items.Add(new ToolStripSeparator());
         _toolStrip2.Items.Add(_loadButton);
         _toolStrip2.Items.Add(_saveButton);
+        _toolStrip2.Items.Add(new ToolStripSeparator());
+        _toolStrip2.Items.Add(_stepBack);
+        _toolStrip2.Items.Add(_stepForward);
+        _stepBack.Click += (_, _) => NavigateHistory(-1);
+        _stepForward.Click += (_, _) => NavigateHistory(1);
         _toolStrip2.Items.Add(_unsavedLabel);
         _toolStrip2.Items.Add(_foldersButton);
 
@@ -558,6 +563,20 @@ public partial class MainFormResources : Form
         _saveSlotCombo.ComboBox.DropDown += (_, _) => FitToolbarDropDownWidth(_saveSlotCombo);
         _saveFileCombo.ComboBox.DropDown += (_, _) => FitToolbarDropDownWidth(_saveFileCombo);
         _toolStrip.Layout += (_, _) => SizePathSelectors();
+        _toolStrip2.Layout += (_, _) =>
+        {
+            int room = _toolStrip2.DisplayRectangle.Width - LogicalToDeviceUnits(18);
+            foreach (ToolStripItem item in _toolStrip2.Items)
+            {
+                room -= item.Margin.Horizontal;
+                if (item != _saveSlotCombo && item != _saveFileCombo)
+                    room -= item.GetPreferredSize(Size.Empty).Width;
+            }
+            int slotWidth = Math.Clamp(room * 2 / 5, LogicalToDeviceUnits(90), LogicalToDeviceUnits(290));
+            int fileWidth = Math.Clamp(room - slotWidth, LogicalToDeviceUnits(110), LogicalToDeviceUnits(480));
+            if (_saveSlotCombo.Width != slotWidth) _saveSlotCombo.Width = slotWidth;
+            if (_saveFileCombo.Width != fileWidth) _saveFileCombo.Width = fileWidth;
+        };
     }
 
     private void SizePathSelectors()
@@ -3902,6 +3921,8 @@ public partial class MainFormResources : Form
 
     private void ApplyUiTexts()
     {
+        _stepBack.Text = UiStrings.Get("history.back");
+        _stepForward.Text = UiStrings.Get("history.forward");
         _undoEdit.Text = UiStrings.Get("history.undo");
         _redoEdit.Text = UiStrings.Get("history.redo");
         _showHistory.Text = UiStrings.Get("history.title");
@@ -4462,8 +4483,6 @@ public partial class MainFormResources : Form
 
     private void OnFormResize(object? sender, EventArgs e)
     {
-        int thirdWidth = ClientSize.Width / 3;
-        _saveFileCombo.Width = Math.Min(thirdWidth, 800);
         DeselectComboText(_directoryCombo);
         DeselectComboText(_saveFileCombo);
         DeselectComboText(_saveSlotCombo);

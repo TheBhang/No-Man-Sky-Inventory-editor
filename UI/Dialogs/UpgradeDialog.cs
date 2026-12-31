@@ -88,6 +88,7 @@ internal sealed class UpgradeDialog : Form
         bottom.Controls.Add(_apply);
 
         Controls.Add(_grid);
+        Controls.Add(new PresetBar("Upgrade", CapturePreset, RestorePreset));
         Controls.Add(top);
         Controls.Add(_summary);
         Controls.Add(bottom);
@@ -103,6 +104,27 @@ internal sealed class UpgradeDialog : Form
 
     /// <summary>How many changes were made.</summary>
     internal int ChangedCount { get; private set; }
+
+    private bool _restoring;
+
+    private string CapturePreset() => string.Join("|", _levels.First(level => level.Checked).Tag,
+        _suit.Checked, _tool.Checked, _ship.Checked);
+
+    private void RestorePreset(string value)
+    {
+        string[] fields = value.Split('|');
+        if (fields.Length != 4 || _levels.FirstOrDefault(l => l.Tag?.ToString() == fields[0]) is not { } level) return;
+        _restoring = true;
+        try
+        {
+            level.Checked = true;
+            _suit.Checked = fields[1] == "True";
+            _tool.Checked = _tool.Enabled && fields[2] == "True";
+            _ship.Checked = _ship.Enabled && fields[3] == "True";
+        }
+        finally { _restoring = false; }
+        Preview();
+    }
 
     private static CheckBox Part(string key, bool ticked) =>
         new() { Text = UiStrings.Get(key), Checked = ticked, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 5, 10, 5) };
@@ -121,6 +143,7 @@ internal sealed class UpgradeDialog : Form
     /// <summary>Works the changes out in the background: the first search for the best modules takes a moment.</summary>
     private async void Preview()
     {
+        if (_restoring) return;
         int request = ++_request;
         _apply.Enabled = false;
         _summary.Text = UiStrings.Get("upgrade.working");

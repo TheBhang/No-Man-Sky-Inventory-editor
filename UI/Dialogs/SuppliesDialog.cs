@@ -73,6 +73,7 @@ internal sealed class SuppliesDialog : Form
         bottom.Controls.Add(apply);
 
         Controls.Add(_grid);
+        Controls.Add(new PresetBar("Supplies", CapturePreset, RestorePreset));
         Controls.Add(amounts);
         Controls.Add(hint);
         Controls.Add(_recharge);
@@ -89,6 +90,32 @@ internal sealed class SuppliesDialog : Form
 
     private static int? Parse(object? value) =>
         int.TryParse(string.Concat((value?.ToString() ?? "").Where(c => !char.IsWhiteSpace(c))), NumberStyles.Integer | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out int number) && number is >= 0 and <= MaxAmount ? number : null;
+
+    private string CapturePreset()
+    {
+        _grid.EndEdit();
+        var values = new JsonObject();
+        values.Set("Recharge", _recharge.Checked);
+        foreach (DataGridViewRow row in _grid.Rows)
+            if (row.Cells[0].Value is true && Parse(row.Cells[4].Value) is { } amount)
+                values.Set(((SupplyItem)row.Tag!).Id, amount);
+        return values.ToString();
+    }
+
+    private void RestorePreset(string text)
+    {
+        JsonObject values;
+        try { values = JsonObject.Parse(text); }
+        catch (JsonException ex) { MessageBox.Show(this, ex.Message, Text); return; }
+        _grid.EndEdit();
+        _recharge.Checked = values.Get("Recharge") is true;
+        foreach (DataGridViewRow row in _grid.Rows)
+        {
+            int? amount = Parse(values.Get(((SupplyItem)row.Tag!).Id));
+            if (amount.HasValue) row.Cells[4].Value = amount.Value;
+            row.Cells[0].Value = amount.HasValue;
+        }
+    }
 
     private void SetTargets(bool bulk)
     {

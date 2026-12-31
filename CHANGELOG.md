@@ -1,5 +1,13 @@
 # Change history
 
+## 2.1.0 · 31 December 2026
+
+- Redesigned the overview, navigation, forms and tables for light and dark themes. Added responsive cards, direct currency editing and artwork for matching equipment.
+- Added session history with before/after comparisons, undo, redo and restore to a selected step.
+- Added a technology layout preview for the exosuit, active ship, active multi-tool and freighter.
+- Added named upgrade and supply presets, local backup labels and file-level ZIP comparison.
+- Added automated Windows UI checks with synthetic save data.
+
 ## 2.0.0 · 31 December 2026
 
 - Start in English on all systems. Keep saved language preferences.

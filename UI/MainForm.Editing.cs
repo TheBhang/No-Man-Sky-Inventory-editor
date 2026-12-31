@@ -10,6 +10,8 @@ public partial class MainFormResources
 {
     private readonly SessionHistory _history = new();
     private readonly System.Windows.Forms.Timer _checkpoint = new() { Interval = 750 };
+    private readonly ToolStripButton _stepBack = new() { Padding = new Padding(6, 2, 6, 2) };
+    private readonly ToolStripButton _stepForward = new() { Padding = new Padding(6, 2, 6, 2) };
     private readonly ToolStripMenuItem _undoEdit = new();
     private readonly ToolStripMenuItem _redoEdit = new();
     private readonly ToolStripMenuItem _showHistory = new();
@@ -38,8 +40,8 @@ public partial class MainFormResources
 
     private void UpdateCommands()
     {
-        _undoEdit.Enabled = _history.Index > 0 || _checkpoint.Enabled;
-        _redoEdit.Enabled = _history.Index + 1 < _history.Count;
+        _stepBack.Enabled = _undoEdit.Enabled = _history.Index > 0 || _checkpoint.Enabled;
+        _stepForward.Enabled = _redoEdit.Enabled = _history.Index + 1 < _history.Count;
         _showHistory.Enabled = _optimize.Enabled = _currentSaveData != null;
     }
 

@@ -1,5 +1,8 @@
 using System.Globalization;
 using NMSE.Data;
+using NMSE.Config;
+using NMSE.UI.Dialogs;
+using System.IO.Compression;
 
 namespace NMSE.UI;
 
@@ -23,9 +26,9 @@ public sealed class BackupPickerDialog : Form
     public BackupPickerDialog(IReadOnlyList<string> zipPaths)
     {
         Text = UiStrings.Get("dialog.restore_picker_title");
-        Size = new Size(700, 400);
+        Size = new Size(920, 480);
         StartPosition = FormStartPosition.CenterParent;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
+        FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = false;
@@ -48,7 +51,8 @@ public sealed class BackupPickerDialog : Form
             HeaderStyle = ColumnHeaderStyle.Nonclickable,
             BorderStyle = BorderStyle.FixedSingle
         };
-        _list.Columns.Add(new ColumnHeader { Text = UiStrings.Get("dialog.restore_col_backup"), Width = 250 });
+        _list.Columns.Add(new ColumnHeader { Text = UiStrings.Get("preset.name"), Width = 160 });
+        _list.Columns.Add(new ColumnHeader { Text = UiStrings.Get("dialog.restore_col_backup"), Width = 246 });
         _list.Columns.Add(new ColumnHeader { Text = UiStrings.Get("dialog.restore_col_created"), Width = 140 });
         _list.Columns.Add(new ColumnHeader { Text = UiStrings.Get("dialog.restore_col_size"), Width = 90 });
         _list.Columns.Add(new ColumnHeader { Text = UiStrings.Get("dialog.restore_col_location"), Width = 190 });
@@ -56,6 +60,7 @@ public sealed class BackupPickerDialog : Form
         {
             if (_list.SelectedItems.Count > 0)
             {
+                SelectedZipPath = _list.SelectedItems[0].Tag as string;
                 DialogResult = DialogResult.OK;
                 Close();
             }
@@ -63,7 +68,8 @@ public sealed class BackupPickerDialog : Form
 
         foreach (string zipPath in zipPaths)
         {
-            var item = new ListViewItem(Path.GetFileName(zipPath));
+            var item = new ListViewItem(AppConfig.Instance.GetProperty("BackupLabel." + zipPath) ?? "—");
+            item.SubItems.Add(Path.GetFileName(zipPath));
             item.SubItems.Add(GetCreationTimeDisplay(zipPath));
             item.SubItems.Add(GetSizeDisplay(zipPath));
             item.SubItems.Add(Path.GetDirectoryName(zipPath) ?? "");
@@ -100,6 +106,39 @@ public sealed class BackupPickerDialog : Form
         buttonPanel.Controls.Add(_okButton);
         buttonPanel.Controls.Add(cancelButton);
 
+        var label = new Button { Text = UiStrings.Get("backup.label"), AutoSize = true };
+        var compare = new Button { Text = UiStrings.Get("backup.compare"), AutoSize = true };
+        buttonPanel.Controls.AddRange([label, compare]);
+        label.Click += (_, _) =>
+        {
+            if (_list.SelectedItems.Count == 0) return;
+            var item = _list.SelectedItems[0];
+            string key = "BackupLabel." + item.Tag;
+            var config = AppConfig.Instance;
+            string? name = PromptDialog.AskText(this, label.Text, UiStrings.Get("preset.name"), config.GetProperty(key) ?? "")?.Trim();
+            if (name == null) return;
+            item.Text = name.Length == 0 ? "—" : name;
+            config.SetProperty(key, name.Length == 0 ? null : name);
+            config.Save();
+        };
+        compare.Click += (_, _) =>
+        {
+            if (_list.SelectedItems.Count == 0 || _list.SelectedItems[0].Tag is not string path) return;
+            try
+            {
+                string other = zipPaths.First(z => z != path);
+                using var first = ZipFile.OpenRead(path);
+                using var second = ZipFile.OpenRead(other);
+                var a = first.Entries.ToDictionary(e => e.FullName, e => (e.Length, e.Crc32));
+                var b = second.Entries.ToDictionary(e => e.FullName, e => (e.Length, e.Crc32));
+                var differences = a.Keys.Union(b.Keys).Where(k => !a.ContainsKey(k) || !b.ContainsKey(k) || a[k] != b[k]).ToArray();
+                string files = string.Join(Environment.NewLine, differences.Take(15));
+                MessageBox.Show(this, UiStrings.Format("backup.result", Path.GetFileName(path), Path.GetFileName(other),
+                    differences.Length, files), compare.Text);
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, compare.Text); }
+        };
+        compare.Enabled = zipPaths.Count > 1;
         Controls.Add(_list);
         Controls.Add(hint);
         Controls.Add(buttonPanel);
@@ -110,6 +149,7 @@ public sealed class BackupPickerDialog : Form
 
         if (_list.Items.Count > 0)
             _list.Items[0].Selected = true;
+        ThemeApplicator.ApplyToDialogForm(this);
     }
 
     /// <summary>
