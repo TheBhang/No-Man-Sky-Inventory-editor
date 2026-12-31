@@ -840,7 +840,10 @@ public class SaveFileManager
     /// Writes to a temporary file next to the target and then swaps it in, so an interrupted
     /// write (crash, full disk) leaves the previous save intact.
     /// </summary>
-    internal static void WriteFileAtomically(string filePath, byte[] bytes)
+    /// <param name="filePath">File to create or replace.</param>
+    /// <param name="bytes">New content.</param>
+    /// <param name="verify">Checks the temporary file before the swap. Throwing keeps the previous file.</param>
+    internal static void WriteFileAtomically(string filePath, byte[] bytes, Action<string>? verify = null)
     {
         string tempPath = filePath + "." + Guid.NewGuid().ToString("N") + ".nmse-tmp";
         try
@@ -850,6 +853,7 @@ public class SaveFileManager
                 stream.Write(bytes, 0, bytes.Length);
                 stream.Flush(flushToDisk: true);
             }
+            verify?.Invoke(tempPath);
             File.Move(tempPath, filePath, overwrite: true);
         }
         finally
@@ -868,9 +872,12 @@ public class SaveFileManager
     /// <param name="writeMeta">Whether to also write a platform meta file (mf_*.hg, manifest*.hg).</param>
     /// <param name="platform">Platform to determine meta format. Defaults to auto-detect from directory.</param>
     /// <param name="slotIndex">Slot index for meta file naming and encryption key.</param>
+    /// <param name="verify">Whether to read the new file back before it replaces the previous save.</param>
     public static void SaveToFile(string filePath, JsonObject data, bool compress = true,
-        bool writeMeta = false, Platform? platform = null, int slotIndex = 0)
+        bool writeMeta = false, Platform? platform = null, int slotIndex = 0, bool verify = false)
     {
+        Action<string>? check = verify ? path => VerifySave(path, data) : null;
+
         // NMS save files use compact JSON (no whitespace) with a null terminator byte.
         string json = data.ToString();
         byte[] jsonBytes = Latin1.GetBytes(json);
@@ -890,11 +897,11 @@ public class SaveFileManager
                 compressor.Write(dataBytes, 0, dataBytes.Length);
             }
             compressedBytes = ms.ToArray();
-            WriteFileAtomically(filePath, compressedBytes);
+            WriteFileAtomically(filePath, compressedBytes, check);
         }
         else
         {
-            WriteFileAtomically(filePath, dataBytes);
+            WriteFileAtomically(filePath, dataBytes, check);
             compressedBytes = dataBytes;
         }
 
@@ -929,6 +936,7 @@ public class SaveFileManager
     /// Save JSON data back to a PS4 SaveWizard streaming (.hg with NOMANSKY header) file.
     /// Preserves the original 0x70-byte header and writes the new JSON data after it.
     /// Uses Latin-1 encoding consistent with all other save formats.
+    /// The new file is read back and checked before it replaces the previous save.
     /// </summary>
     /// <param name="filePath">Path to the NOMANSKY-header save file.</param>
     /// <param name="data">The JSON save data to write.</param>
@@ -961,13 +969,13 @@ public class SaveFileManager
         header[0x5E] = (byte)((dataSize >> 16) & 0xFF);
         header[0x5F] = (byte)((dataSize >> 24) & 0xFF);
 
-        WriteFileAtomically(filePath, [.. header, .. dataBytes]);
+        WriteFileAtomically(filePath, [.. header, .. dataBytes], path => VerifySave(path, data));
     }
 
     internal static void VerifySave(string path, JsonObject expected)
     {
         if (LoadSaveFile(path).ToString() != expected.ToString())
-            throw new IOException("Save verification failed.");
+            throw new SaveVerificationException();
     }
 
     internal static void SaveCopy(string destination, JsonObject data, string? headerSource, bool compress)
@@ -980,8 +988,7 @@ public class SaveFileManager
                 File.Copy(headerSource, temporary);
                 SaveNomanSkyFile(temporary, data);
             }
-            else SaveToFile(temporary, data, compress);
-            VerifySave(temporary, data);
+            else SaveToFile(temporary, data, compress, verify: true);
             File.Move(temporary, destination);
         }
         finally { File.Delete(temporary); }
@@ -1958,3 +1965,6 @@ public class SaveFileManager
         return 0;
     }
 }
+
+/// <summary>The new save did not read back as expected. The previous file was not replaced.</summary>
+internal sealed class SaveVerificationException() : IOException("Save verification failed.");

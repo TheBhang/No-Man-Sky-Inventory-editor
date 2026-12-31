@@ -126,6 +126,43 @@ public class SaveSafetyTests
     }
 
     [Fact]
+    public void FailedVerification_KeepsPreviousFile_AndLeavesNoTempFile()
+    {
+        string dir = Directory.CreateTempSubdirectory("nmse-safe").FullName;
+        try
+        {
+            string path = Path.Combine(dir, "save.hg");
+            File.WriteAllText(path, "previous");
+            Assert.Throws<SaveVerificationException>(() => SaveFileManager.WriteFileAtomically(path, [1, 2, 3], temporary =>
+            {
+                Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(temporary));
+                Assert.Equal("previous", File.ReadAllText(path));
+                throw new SaveVerificationException();
+            }));
+            Assert.Equal("previous", File.ReadAllText(path));
+            Assert.Equal(path, Assert.Single(Directory.GetFiles(dir)));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VerifiedSave_ReplacesExistingFile(bool compress)
+    {
+        string dir = Directory.CreateTempSubdirectory("nmse-safe").FullName;
+        try
+        {
+            string path = Path.Combine(dir, "save.hg");
+            File.WriteAllText(path, "previous");
+            SaveFileManager.SaveToFile(path, JsonObject.Parse("""{"A":2,"B":[1.5,"x"]}"""), compress, verify: true);
+            Assert.Equal(2, SaveFileManager.LoadSaveFile(path).GetInt("A"));
+            Assert.Equal(path, Assert.Single(Directory.GetFiles(dir)));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void Czech_KeysAndPlaceholdersMatchEnglish()
     {
         string? dir = AppContext.BaseDirectory;

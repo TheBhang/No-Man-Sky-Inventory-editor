@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.Json;
 
@@ -7,9 +5,8 @@ namespace NMSE.Core;
 
 /// <summary>
 /// Provides self-update functionality by checking GitHub Releases for newer
-/// versions of the application, downloading the release zip, and applying
-/// the update in-place via a helper script that replaces the running binary
-/// and Resources folder then relaunches.
+/// versions of the application, downloading the release zip, and installing
+/// the new version into its own folder next to the current one.
 /// </summary>
 public static class UpdateService
 {
@@ -498,7 +495,8 @@ public static class UpdateService
     public static async Task DownloadFileAsync(
         string url,
         string destPath,
-        IProgress<(long received, long? total)>? progress = null)
+        IProgress<(long received, long? total)>? progress = null,
+        CancellationToken cancel = default)
     {
         // Security: only allow downloads from known GitHub domains to prevent redirect attacks.
         // EndsWith alone is insufficient (e.g. "fakegithub.com" would pass), so use exact matching.
@@ -507,29 +505,56 @@ public static class UpdateService
             && !uri.Host.Equals("objects.githubusercontent.com", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Download blocked: URL host '{uri.Host}' is not a known GitHub domain");
 
-        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, deadline.Token)
+        // HttpClient.Timeout covers the wait for headers. The body has no overall limit.
+        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancel)
                                        .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
         long? totalBytes = response.Content.Headers.ContentLength;
-        long  received   = 0;
-
-        await using var httpStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        await using var httpStream = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
         await using var fileStream = new FileStream(destPath, FileMode.Create, FileAccess.Write,
                                                      FileShare.None, 81920, useAsync: true);
+        await CopyWithIdleTimeoutAsync(httpStream, fileStream, DownloadIdleTimeout, totalBytes, progress, cancel)
+            .ConfigureAwait(false);
+    }
 
+    /// <summary>Longest wait for the next piece of a download before it counts as stalled.</summary>
+    private static readonly TimeSpan DownloadIdleTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Copies a download and gives up only when no data arrives for <paramref name="idleTimeout"/>,
+    /// so a slow connection can finish a large package.
+    /// </summary>
+    internal static async Task CopyWithIdleTimeoutAsync(Stream httpStream, Stream fileStream, TimeSpan idleTimeout,
+        long? totalBytes = null, IProgress<(long received, long? total)>? progress = null,
+        CancellationToken cancel = default)
+    {
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         var buffer = new byte[81920];
-        int bytesRead;
-        while ((bytesRead = await httpStream.ReadAsync(buffer, deadline.Token).ConfigureAwait(false)) > 0)
+        long received = 0;
+        while (true)
         {
-            await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead)).ConfigureAwait(false);
+            int bytesRead;
+            idle.CancelAfter(idleTimeout);
+            try
+            {
+                bytesRead = await httpStream.ReadAsync(buffer, idle.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex) when (!cancel.IsCancellationRequested)
+            {
+                throw new TimeoutException($"No data received for {idleTimeout.TotalSeconds:0} seconds.", ex);
+            }
+            // Writing to disk does not count as waiting for the server.
+            idle.CancelAfter(Timeout.InfiniteTimeSpan);
+            if (bytesRead == 0) break;
+
+            await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancel).ConfigureAwait(false);
             received += bytesRead;
             progress?.Report((received, totalBytes));
         }
     }
 
-    // Update-in-place
+    // Leftovers of the in-place updates used by earlier versions
 
     /// <summary>
     /// Deletes the stale <c>.old</c> copy of the executable left behind by a
@@ -592,292 +617,6 @@ public static class UpdateService
         string exeName = Path.GetFileName(Environment.ProcessPath ?? "NMSE.exe");
         return Path.Combine(appDir, exeName + ".old");
     }
-    /// <summary>
-    /// Extracts the downloaded update zip and applies it in-place using a
-    /// pure BCL rename-and-copy approach, then relaunches the updated
-    /// executable.  No batch scripts, no child shell processes.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Windows (and WINE) allow renaming a running EXE because the OS holds
-    /// a reference to the file data through a memory-mapped section object,
-    /// not through the directory entry.  The running process continues
-    /// executing after <c>NMSE.exe -> NMSE.exe.old</c>; the freed name is
-    /// then used to place the new binary.  <see cref="CleanupOldExeIfPresent"/>
-    /// removes the <c>.old</c> file on the next successful startup.
-    /// </para>
-    /// <para>Two-phase write: the new EXE is first staged as
-    /// <c>NMSE.exe.new</c> before the rename swap, so a power loss between
-    /// steps leaves the old binary intact at its original path.</para>
-    /// </remarks>
-    /// <param name="zipPath">Path to the downloaded release zip.</param>
-    /// <param name="appDir">
-    /// Application directory (typically <c>AppContext.BaseDirectory</c>).
-    /// </param>
-    /// <returns><c>true</c> if the updated application was relaunched.</returns>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when the zip is corrupt, a file operation fails, or the
-    /// relaunched process cannot be started.
-    /// </exception>
-    public static bool ApplyUpdateAndRelaunch(string zipPath, string? appDir = null)
-    {
-        appDir ??= AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-
-        // Determine the EXE name from the running process.  Environment.ProcessPath
-        // is the most reliable source in Native AOT scenarios (Assembly.Location
-        // is empty for single-file/AOT apps).
-        string exeName = Path.GetFileName(Environment.ProcessPath ?? "NMSE.exe");
-
-        // Extract zip to a temporary directory
-        string extractDir = Path.Combine(Path.GetTempPath(), $"NMSE-update-{Guid.NewGuid():N}");
-        try
-        {
-            ZipFile.ExtractToDirectory(zipPath, extractDir, overwriteFiles: true);
-        }
-        catch (InvalidDataException ex)
-        {
-            throw new InvalidOperationException(
-                $"The downloaded update archive is corrupt or incomplete: {ex.Message}", ex);
-        }
-        catch (IOException ex)
-        {
-            throw new InvalidOperationException(
-                $"Failed to extract update (disk full or permission denied): {ex.Message}", ex);
-        }
-
-        string exePath     = Path.Combine(appDir, exeName);
-        string exePathOld  = exePath + ".old";
-        string exePathNew  = exePath + ".new";
-        string newExeInZip = Path.Combine(extractDir, exeName);
-        bool   hasNewExe   = File.Exists(newExeInZip);
-
-        // NOTE: Directory.Delete is intentionally NOT used here.  Deleting
-        // the Resources folder while the process is running risks losing assets
-        // mid-copy on error.  CopyDirectory overwrites files individually;
-        // the rename-then-copy pattern is kept as a safety net for any file
-        // that may be opened with a sharing restriction.
-
-        if (hasNewExe)
-        {
-            // Two-phase swap: stage -> rename old -> rename new into place.
-            // If power is lost after staging but before the rename, the old
-            // binary is still intact at its original path.
-            try
-            {
-                File.Copy(newExeInZip, exePathNew, overwrite: true);
-                File.Move(exePath, exePathOld, overwrite: true);
-                File.Move(exePathNew, exePath, overwrite: true);
-            }
-            catch (Exception ex)
-            {
-                throw new InvalidOperationException(
-                    $"Update could not be applied: failed to swap the executable. " +
-                    $"The original executable may have been preserved at '{exePathOld}' " +
-                    $"or remains at its original location. Reason: {ex.Message}", ex);
-            }
-        }
-
-        // Copy all remaining files (skip the exe - already handled above).
-        CopyDirectory(extractDir, appDir, skipFileName: hasNewExe ? exeName : null);
-
-        // Before attempting to launch, wait for the new executable to become
-        // readable.  Cloud-sync agents (OneDrive, Dropbox, etc.) may hold an
-        // exclusive lock on the freshly written file while uploading it, which
-        // prevents Process.Start from mapping the EXE into memory.
-        // WaitForFileReadable polls with a back-off schedule up to 10 seconds.
-        if (!WaitForFileReadable(exePath, TimeSpan.FromSeconds(10)))
-        {
-            throw new UpdateSyncLockException(
-                $"The update was applied but the new executable could not be " +
-                $"accessed after 10 seconds. A cloud sync agent may be locking " +
-                $"the file while uploading it. Please relaunch manually from: {exePath}");
-        }
-
-        // Relaunch the updated application.
-        // UseShellExecute = true routes creation through ShellExecuteEx, which
-        // tolerates transient sharing restrictions better than a direct CreateProcess
-        // call.  The retry loop handles the small window between the accessibility
-        // check above and the actual process-creation call.
-        // Loop structure: each attempt is made immediately; Thread.Sleep is only
-        // reached when proc is null or an exception was caught (i.e. on failure).
-        // When proc != null the break exits before any sleep, so a successful first
-        // attempt incurs zero extra delay.
-        Process? proc = null;
-        Exception? lastLaunchEx = null;
-        int[] retryDelaysMs = [500, 1000, 2000, 3000];
-        foreach (int delayMs in retryDelaysMs)
-        {
-            try
-            {
-                proc = Process.Start(new ProcessStartInfo
-                {
-                    FileName        = exePath,
-                    UseShellExecute = true,
-                });
-                if (proc != null) break; // success - exit without sleeping
-            }
-            catch (IOException ex)                                             { lastLaunchEx = ex; }
-            catch (Win32Exception ex) when (ex.NativeErrorCode is 5 /* ERROR_ACCESS_DENIED */
-                                                                  or 32 /* ERROR_SHARING_VIOLATION */)
-                                                                               { lastLaunchEx = ex; }
-
-            // Only reached on failure - pause before retrying.
-            Thread.Sleep(delayMs);
-        }
-
-        if (proc == null)
-            throw new InvalidOperationException(
-                "The update was applied but the application could not be relaunched" +
-                (lastLaunchEx != null ? $": {lastLaunchEx.Message}" : "."));
-
-        // Best-effort: clean up the temp extract directory.
-        try { Directory.Delete(extractDir, recursive: true); }
-        catch (IOException) { /* Non-fatal: OS will reclaim temp space. */ }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Recursively copies <paramref name="sourceDir"/> into
-    /// <paramref name="destDir"/>, overwriting existing files.
-    /// An optional <paramref name="skipFileName"/> (compared
-    /// case-insensitively) is excluded at the top level only.
-    /// </summary>
-    /// <remarks>
-    /// Uses a rename-then-copy approach for each destination file:
-    /// if the destination already exists it is first renamed to
-    /// <c>filename.old</c>, then the new file is copied in.  Renaming
-    /// before overwriting is a safety net for files that may have a
-    /// sharing restriction (e.g. the running EXE, or any file another
-    /// process has opened without <c>FILE_SHARE_WRITE</c>).
-    /// Leftover <c>.old</c> files are cleaned up on the next startup
-    /// by <see cref="CleanupOldExeIfPresent"/>.
-    /// </remarks>
-    private static void CopyDirectory(string sourceDir, string destDir, string? skipFileName = null)
-    {
-        Directory.CreateDirectory(destDir);
-
-        foreach (string srcFile in Directory.EnumerateFiles(sourceDir))
-        {
-            string fileName = Path.GetFileName(srcFile);
-            if (skipFileName != null
-                && fileName.Equals(skipFileName, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            string destFile = Path.Combine(destDir, fileName);
-
-            // Rename any existing file to .old before overwriting.
-            // This works even when the file has open handles (locked images,
-            // etc.) because Windows resolves open handles via the file object,
-            // not the directory entry.  The renamed .old copy is cleaned up by
-            // CleanupOldFilesRecursive on the next startup.
-            if (File.Exists(destFile))
-            {
-                try { File.Move(destFile, destFile + ".old", overwrite: true); }
-                catch (IOException) { /* If rename also fails, let Copy throw. */ }
-            }
-
-            File.Copy(srcFile, destFile, overwrite: true);
-        }
-
-        foreach (string dir in Directory.EnumerateDirectories(sourceDir))
-        {
-            string dirName = Path.GetFileName(dir);
-            CopyDirectory(dir, Path.Combine(destDir, dirName));
-        }
-    }
-
-    /// <summary>
-    /// Returns <c>true</c> if <paramref name="dir"/> appears to be inside a
-    /// folder monitored by a known cloud-sync agent.  Uses a simple path-prefix
-    /// check against well-known default install locations for OneDrive, Dropbox,
-    /// Google Drive, iCloud Drive, Box, pCloud, and SugarSync; no SDK or
-    /// registry lookup is performed.
-    /// </summary>
-    /// <remarks>
-    /// OneDrive business accounts append a suffix to the folder name (e.g.
-    /// "OneDrive - Contoso"), so the check tests only the prefix.
-    ///
-    /// Backblaze Personal Backup is a system-wide backup agent that monitors
-    /// the entire drive; it does not create a dedicated sync folder under the
-    /// user profile, so there is no path prefix to test for it.
-    ///
-    /// SugarSync 2.0 uses "SugarSync" as the default folder name; older
-    /// installs (pre-2015 shutdown) used "My SugarSync".  Both are included.
-    /// </remarks>
-    public static bool IsInKnownSyncFolder(string dir)
-    {
-        if (string.IsNullOrEmpty(dir))
-            return false;
-
-        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (string.IsNullOrEmpty(userProfile))
-            return false;
-
-        // Common default locations used by popular cloud-sync agents.
-        string[] syncPrefixes =
-        [
-            Path.Combine(userProfile, "OneDrive"),
-            Path.Combine(userProfile, "Dropbox"),
-            Path.Combine(userProfile, "Google Drive"),
-            Path.Combine(userProfile, "GoogleDrive"),
-            Path.Combine(userProfile, "Box"),
-            Path.Combine(userProfile, "iCloudDrive"),
-            Path.Combine(userProfile, "pCloud Drive"),
-            // SugarSync 2.0 default; older pre-2015 installs used "My SugarSync".
-            Path.Combine(userProfile, "SugarSync"),
-            Path.Combine(userProfile, "My SugarSync"),
-        ];
-
-        string normalised = dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        foreach (string prefix in syncPrefixes)
-        {
-            if (normalised.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Polls <paramref name="exePath"/> until it can be opened for reading or
-    /// <paramref name="timeout"/> elapses.  Returns <c>true</c> when the file
-    /// becomes accessible, <c>false</c> on timeout.
-    /// </summary>
-    /// <remarks>
-    /// The probe opens the file with <c>FileShare.ReadWrite</c>, mirroring the
-    /// access that a process loader needs.  Delay intervals grow from 200 ms to
-    /// 2 000 ms so common sync agents (which typically release within 1-2 s)
-    /// are handled quickly with minimal busy-wait.  The deadline check at the
-    /// top of each iteration ensures the total elapsed time never significantly
-    /// exceeds <paramref name="timeout"/>, regardless of how many delay steps
-    /// the schedule defines.
-    /// </remarks>
-    private static bool WaitForFileReadable(string exePath, TimeSpan timeout)
-    {
-        var deadline = DateTime.UtcNow + timeout;
-        // Back-off schedule: poll frequently at first, then ease off.
-        // The deadline check caps the total wait to 'timeout' in all cases.
-        int[] delaysMs = [200, 400, 600, 800, 1000, 1500, 2000];
-        int attempt = 0;
-
-        while (DateTime.UtcNow < deadline)
-        {
-            try
-            {
-                using var fs = new FileStream(exePath, FileMode.Open, FileAccess.Read,
-                                              FileShare.ReadWrite);
-                return true;
-            }
-            catch (IOException)            { /* still locked - keep waiting */ }
-            catch (UnauthorizedAccessException) { return false; /* permissions issue - give up */ }
-
-            int delay = attempt < delaysMs.Length ? delaysMs[attempt++] : 2000;
-            Thread.Sleep(delay);
-        }
-
-        return false;
-    }
 }
 
 /// <summary>Describes an available update from GitHub Releases.</summary>
@@ -888,15 +627,4 @@ public record UpdateInfo(
     string?  ReleaseNotes)
 {
     public string Sha256 { get; init; } = "";
-}
-
-/// <summary>
-/// Thrown when the updated executable cannot be launched because a cloud-sync
-/// agent (such as OneDrive or Dropbox) held an exclusive lock on the new file
-/// beyond the permitted wait window.
-/// </summary>
-public sealed class UpdateSyncLockException : InvalidOperationException
-{
-    public UpdateSyncLockException(string message) : base(message) { }
-    public UpdateSyncLockException(string message, Exception inner) : base(message, inner) { }
 }

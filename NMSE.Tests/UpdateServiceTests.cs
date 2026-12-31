@@ -51,6 +51,51 @@ public class UpdateServiceTests
         finally { folder.Delete(true); }
     }
 
+    /// <summary>Delivers one byte per read after a delay, then ends or stalls until cancelled.</summary>
+    private sealed class SlowStream(int count, TimeSpan delay, bool stall) : MemoryStream
+    {
+        private int _sent;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+        {
+            if (_sent == count)
+            {
+                if (stall) await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return 0;
+            }
+            await Task.Delay(delay, token);
+            buffer.Span[0] = (byte)_sent++;
+            return 1;
+        }
+    }
+
+    [Fact]
+    public async Task SlowDownloadMayTakeLongerThanTheIdleTimeout()
+    {
+        using var target = new MemoryStream();
+        // 15 reads of 200 ms take 3 s in total, longer than the 2 s allowed between reads.
+        await UpdateService.CopyWithIdleTimeoutAsync(
+            new SlowStream(15, TimeSpan.FromMilliseconds(200), stall: false), target, TimeSpan.FromSeconds(2));
+        Assert.Equal(15, target.Length);
+    }
+
+    [Fact]
+    public async Task StalledDownloadTimesOut()
+    {
+        using var target = new MemoryStream();
+        await Assert.ThrowsAsync<TimeoutException>(() => UpdateService.CopyWithIdleTimeoutAsync(
+            new SlowStream(3, TimeSpan.Zero, stall: true), target, TimeSpan.FromMilliseconds(300)));
+        Assert.Equal(3, target.Length);
+    }
+
+    [Fact]
+    public async Task CancelledDownloadIsNotReportedAsTimeout()
+    {
+        using var target = new MemoryStream();
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UpdateService.CopyWithIdleTimeoutAsync(
+            new SlowStream(0, TimeSpan.Zero, stall: true), target, TimeSpan.FromMinutes(1), cancel: cancel.Token));
+    }
+
     // ParseVersion
 
     [Theory]
@@ -680,65 +725,5 @@ public class BuildRtfWithIssueLinksTests
     {
         string result = UpdateService.BuildRtfWithIssueLinks("hello");
         Assert.StartsWith(@"{\rtf1", result);
-    }
-
-    // IsInKnownSyncFolder
-
-    [Fact]
-    public void IsInKnownSyncFolder_NullOrEmpty_ReturnsFalse()
-    {
-        Assert.False(UpdateService.IsInKnownSyncFolder(null!));
-        Assert.False(UpdateService.IsInKnownSyncFolder(string.Empty));
-    }
-
-    [Fact]
-    public void IsInKnownSyncFolder_ArbitraryTempPath_ReturnsFalse()
-    {
-        // A path well outside any user profile sync folder should return false.
-        Assert.False(UpdateService.IsInKnownSyncFolder(Path.GetTempPath()));
-    }
-
-    [Theory]
-    [InlineData("OneDrive")]
-    [InlineData("OneDrive - Contoso")]
-    [InlineData("Dropbox")]
-    [InlineData("Google Drive")]
-    [InlineData("Box")]
-    [InlineData("iCloudDrive")]
-    [InlineData("pCloud Drive")]
-    [InlineData("SugarSync")]
-    [InlineData("My SugarSync")]
-    public void IsInKnownSyncFolder_KnownSyncSubfolder_ReturnsTrue(string syncFolder)
-    {
-        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string dir = Path.Combine(userProfile, syncFolder, "SomeApp");
-        Assert.True(UpdateService.IsInKnownSyncFolder(dir));
-    }
-
-    [Fact]
-    public void IsInKnownSyncFolder_OneDriveFolderRoot_ReturnsTrue()
-    {
-        // The folder itself (not just a subfolder) should also be detected.
-        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string dir = Path.Combine(userProfile, "OneDrive");
-        Assert.True(UpdateService.IsInKnownSyncFolder(dir));
-    }
-
-    // UpdateSyncLockException
-
-    [Fact]
-    public void UpdateSyncLockException_IsInvalidOperationException()
-    {
-        var ex = new UpdateSyncLockException("test message");
-        Assert.IsAssignableFrom<InvalidOperationException>(ex);
-        Assert.Equal("test message", ex.Message);
-    }
-
-    [Fact]
-    public void UpdateSyncLockException_InnerExceptionCtor_Preserved()
-    {
-        var inner = new IOException("disk full");
-        var ex    = new UpdateSyncLockException("outer", inner);
-        Assert.Equal(inner, ex.InnerException);
     }
 }

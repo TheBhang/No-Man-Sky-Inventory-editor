@@ -5,6 +5,7 @@ using Xunit.Abstractions;
 
 namespace NMSE.Tests;
 
+[Collection("MutableStaticDatabases")]
 public class TempStartupBenchTests
 {
     private readonly ITestOutputHelper _output;
