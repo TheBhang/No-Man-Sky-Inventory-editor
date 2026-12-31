@@ -2028,7 +2028,8 @@ public partial class StarshipPanel : UserControl
             if (_customisationInfoLabel.Parent == null)
                 _customisationContent.Controls.Add(_customisationInfoLabel);
 
-            _customisationContent.ResumeLayout(true);
+            ThemeApplicator.ApplyToControlTree(_customisationContent);
+        _customisationContent.ResumeLayout(true);
             return;
         }
 
@@ -2300,6 +2301,7 @@ public partial class StarshipPanel : UserControl
             }
         }
 
+        ThemeApplicator.ApplyToControlTree(_customisationContent);
         _customisationContent.ResumeLayout(true);
     }
 

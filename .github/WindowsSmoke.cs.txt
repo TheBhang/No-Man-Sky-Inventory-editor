@@ -112,6 +112,9 @@ public partial class MainFormResources
         }
         Directory.CreateDirectory("audit");
         int number = 0;
+        int changed = 0;
+        static IEnumerable<Control> Descendants(Control root) =>
+            root.Controls.Cast<Control>().Where(c => c.Visible).SelectMany(c => Descendants(c).Prepend(c));
         void Inspect(Control root, string path)
         {
             if (root is TabControl tabs)
@@ -134,6 +137,23 @@ public partial class MainFormResources
             using var capture = new Bitmap(Width, Height);
             DrawToBitmap(capture, new Rectangle(0, 0, Width, Height));
             capture.Save(file + ".png", System.Drawing.Imaging.ImageFormat.Png);
+            if (path == "Exosuit / Cargo")
+            {
+                var filter = Descendants(root).OfType<TextBox>().Single(c => c.PlaceholderText == UiStrings.Get("grid.filter"));
+                filter.Text = "OXYGEN";
+                if (!Descendants(root).Any(c => c.Text == UiStrings.Format("grid.matches", 1, 16)))
+                    throw new Exception("Inventory search failed");
+                filter.Clear();
+                ThemeManager.SetTheme(AppTheme.Light);
+                Size = new Size(980, 850);
+                Application.DoEvents();
+                using var light = new Bitmap(Width, Height);
+                DrawToBitmap(light, new Rectangle(0, 0, Width, Height));
+                light.Save("audit/light.png", System.Drawing.Imaging.ImageFormat.Png);
+                Size = new Size(1400, 900);
+                ThemeManager.SetTheme(AppTheme.Dark);
+                Application.DoEvents();
+            }
             File.AppendAllText("audit/report.txt", file + " " + path + Environment.NewLine);
         }
 
@@ -149,9 +169,11 @@ public partial class MainFormResources
             Inspect(_tabControl.SelectedTab!, _tabControl.SelectedTab!.Text);
             SyncAllPanelData(writeSettings: false);
             var changes = SaveSafetyLogic.Compare(before, save, 15, out int total);
+            changed += total;
             if (total > 0)
                 File.AppendAllText("audit/report.txt", $"Page {i} changed {total} fields: " +
                     string.Join(", ", changes.Select(c => c.Path)) + Environment.NewLine);
         }
+        if (changed != 0 || number < 75) throw new Exception($"Inspected {number} pages, {changed} unexpected changes");
     }
 }

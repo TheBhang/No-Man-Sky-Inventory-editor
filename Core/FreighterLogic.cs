@@ -255,7 +255,8 @@ internal static class FreighterLogic
     internal static void SaveFreighterData(JsonObject playerState, FreighterSaveValues values)
     {
         // Always write name (allow empty string to clear name)
-        playerState.Set("PlayerFreighterName", values.Name ?? "");
+        if (!string.IsNullOrEmpty(values.Name) || playerState.Contains("PlayerFreighterName"))
+            playerState.Set("PlayerFreighterName", values.Name ?? "");
 
         // Sync freighter name to TeleportEndpoints (type 9 = FreighterTeleport)
         // Keeps the teleporter list name in sync

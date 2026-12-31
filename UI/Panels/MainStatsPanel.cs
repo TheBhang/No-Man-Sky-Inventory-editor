@@ -819,10 +819,10 @@ public partial class MainStatsPanel : UserControl
 
         // Save name / summary
         try { saveData.GetObject("CommonStateData")?.Set("SaveName", _saveNameField.Text); } catch { }
-        try { playerState.Set("SaveSummary", _saveSummaryField.Text); } catch { }
+        try { if (_saveSummaryField.Text.Length != 0 || playerState.Contains("SaveSummary")) playerState.Set("SaveSummary", _saveSummaryField.Text); } catch { }
 
         // Third person camera
-        try { saveData.GetObject("CommonStateData")?.Set("UsesThirdPersonCharacterCam", _thirdPersonCharCam.Checked); } catch { }
+        try { if (_thirdPersonCharCam.Checked || saveData.GetObject("CommonStateData")?.Contains("UsesThirdPersonCharacterCam") == true) saveData.GetObject("CommonStateData")?.Set("UsesThirdPersonCharacterCam", _thirdPersonCharCam.Checked); } catch { }
 
         // Difficulty presets (skipped for Expedition saves - game controls these internally)
         if (!SaveContext.IsExpeditionSave)
@@ -865,12 +865,12 @@ public partial class MainStatsPanel : UserControl
         }
 
         // Portal interference
-        try { playerState.Set("OnOtherSideOfPortal", _portalInterference.Checked); } catch { }
+        try { if (_portalInterference.Checked || playerState.Contains("OnOtherSideOfPortal")) playerState.Set("OnOtherSideOfPortal", _portalInterference.Checked); } catch { }
 
         // Purple system warping - sync HasDiscoveredPurpleSystems and ^HDRIVEBOOST4 in KnownTech
         try
         {
-            playerState.Set("HasDiscoveredPurpleSystems", _purpleWarpEnabled.Checked);
+            if (_purpleWarpEnabled.Checked || playerState.Contains("HasDiscoveredPurpleSystems")) playerState.Set("HasDiscoveredPurpleSystems", _purpleWarpEnabled.Checked);
 
             var knownTech = playerState.GetArray("KnownTech");
             if (knownTech != null)

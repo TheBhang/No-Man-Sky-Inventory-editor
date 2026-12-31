@@ -191,9 +191,9 @@ public partial class ExocraftPanel : UserControl
             try { vehicle.Set("Name", _nameField.Text); } catch { }
 
             // Third person camera
-            try { saveData.GetObject("CommonStateData")?.Set("UsesThirdPersonVehicleCam", _thirdPersonCam.Checked); } catch { }
+            try { if (_thirdPersonCam.Checked || saveData.GetObject("CommonStateData")?.Contains("UsesThirdPersonVehicleCam") == true) saveData.GetObject("CommonStateData")?.Set("UsesThirdPersonVehicleCam", _thirdPersonCam.Checked); } catch { }
             // Minotaur AI pilot
-            try { playerState.Set("VehicleAIControlEnabled", _minotaurAI.Checked); } catch { }
+            try { if (_minotaurAI.Checked || playerState.Contains("VehicleAIControlEnabled") == true) playerState.Set("VehicleAIControlEnabled", _minotaurAI.Checked); } catch { }
         }
         catch { }
     }
@@ -243,7 +243,7 @@ public partial class ExocraftPanel : UserControl
             // Primary vehicle check
             try
             {
-                int primaryIdx = _savedPlayerState?.GetInt("PrimaryVehicle") ?? -1;
+                int primaryIdx = _savedPlayerState?.Contains("PrimaryVehicle") == true ? _savedPlayerState.GetInt("PrimaryVehicle") : -1;
                 _primaryVehicleCheck.Checked = (arrIdx == primaryIdx);
             }
             catch { _primaryVehicleCheck.Checked = false; }
@@ -296,8 +296,8 @@ public partial class ExocraftPanel : UserControl
             if (vehicle == null) return;
 
             vehicle.Set("Name", _nameField.Text);
-            _saveData.GetObject("CommonStateData")?.Set("UsesThirdPersonVehicleCam", _thirdPersonCam.Checked);
-            _savedPlayerState?.Set("VehicleAIControlEnabled", _minotaurAI.Checked);
+            if (_thirdPersonCam.Checked || _saveData.GetObject("CommonStateData")?.Contains("UsesThirdPersonVehicleCam") == true) _saveData.GetObject("CommonStateData")?.Set("UsesThirdPersonVehicleCam", _thirdPersonCam.Checked);
+            if (_minotaurAI.Checked || _savedPlayerState?.Contains("VehicleAIControlEnabled") == true) _savedPlayerState?.Set("VehicleAIControlEnabled", _minotaurAI.Checked);
         }
         catch { }
     }
@@ -385,7 +385,7 @@ public partial class ExocraftPanel : UserControl
 
     private void OnPrimaryVehicleChanged(object? sender, EventArgs e)
     {
-        if (_savedPlayerState == null || _vehicleSelector.SelectedIndex < 0) return;
+        if (_loading || _savedPlayerState == null || _vehicleSelector.SelectedIndex < 0) return;
         int selIdx = _vehicleSelector.SelectedIndex;
         if (selIdx >= _addedVehicleIndices.Count) return;
         int arrIdx = _addedVehicleIndices[selIdx];

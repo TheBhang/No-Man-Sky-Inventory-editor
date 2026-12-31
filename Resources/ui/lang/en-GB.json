@@ -1,4 +1,7 @@
 {
+  "grid.filter": "Find by name, ID or category",
+  "grid.large": "Large tiles",
+  "grid.matches": "{0} of {1} items",
   "history.back": "Undo",
   "history.forward": "Redo",
   "preset.load": "Load preset",

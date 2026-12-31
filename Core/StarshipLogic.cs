@@ -401,7 +401,7 @@ internal static class StarshipLogic
         // ShipUsesLegacyColours is an array indexed per-ship; update the correct element
         SetShipUsesLegacyColours(playerState, values.ShipIndex, values.UseOldColours);
 
-        try { RawNumberGuard.SetInt(playerState, "PrimaryShip", values.PrimaryShipIndex); }
+        try { if (values.PrimaryShipIndex > 0 || playerState.Contains("PrimaryShip")) RawNumberGuard.SetInt(playerState, "PrimaryShip", values.PrimaryShipIndex); }
         catch { }
     }
 

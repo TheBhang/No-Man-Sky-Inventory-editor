@@ -162,18 +162,23 @@ internal class DoubleBufferedTabControl : TabControl
             if (selected || i == _hoveredTab)
             {
                 using var back = new SolidBrush(selected ? p.TabSelectedBackground : p.MenuHighlightBackground);
-                g.FillRectangle(back, bounds);
+                var pill = Rectangle.Inflate(bounds, -2, -2);
+                if (pill.Width > 0 && pill.Height > 0)
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.FillRoundedRectangle(back, pill, new Size(LogicalToDeviceUnits(7), LogicalToDeviceUnits(7)));
+                }
             }
             if (selected)
             {
                 using var accent = new SolidBrush(p.Accent);
                 int height = LogicalToDeviceUnits(3);
-                g.FillRectangle(accent, bounds.X, bounds.Bottom - height, bounds.Width, height);
+                g.FillRectangle(accent, bounds.X + bounds.Width / 4, bounds.Bottom - height, bounds.Width / 2, height);
             }
 
             // A page with its own text colour uses it to signal something.
             var color = page.ForeColor != ForeColor ? page.ForeColor
-                : selected ? p.ForegroundText : p.TabForeground;
+                : selected ? p.Accent : p.TabForeground;
             TextRenderer.DrawText(g, page.Text, Font, bounds, color,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             if (selected && Focused && ShowFocusCues)

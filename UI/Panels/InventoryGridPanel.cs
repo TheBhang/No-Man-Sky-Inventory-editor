@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Drawing.Drawing2D;
 using System.Text;
 using System.Text.RegularExpressions;
 using NMSE.Core;
@@ -50,8 +51,8 @@ public partial class InventoryGridPanel : UserControl
 
     // Cells / grid items
     private const int GridColumns = 10;
-    private const int CellWidth = 72;
-    private const int CellHeight = 104;
+    private const int CellWidth = 96;
+    private const int CellHeight = 112;
     private const int CellPadding = 4;
     private const string SuperchargeIndicator = "⚡ ";
 
@@ -504,23 +505,75 @@ public partial class InventoryGridPanel : UserControl
         RefreshToolbarActions();
         WireInfoTooltips();
         DpiChangedAfterParent += (_, _) => LayoutGridCells();
+        _gridContainer.ClientSizeChanged += (_, _) => LayoutGridCells();
+        _filter.TextChanged += (_, _) => RefreshMatches();
+        _filter.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Escape) _filter.Clear();
+            else if (e.KeyCode == Keys.Enter)
+            {
+                var found = _cells.Where(c => c.Matches && !string.IsNullOrEmpty(c.ItemId)).ToList();
+                if (found.Count > 0)
+                {
+                    int next = _selectedCell == null ? 0 : (found.IndexOf(_selectedCell) + 1) % found.Count;
+                    SelectCell(found[next]);
+                    _gridContainer.ScrollControlIntoView(found[next]);
+                }
+            }
+            else return;
+            e.SuppressKeyPress = true;
+        };
+        DataModified += (_, _) => RefreshMatches();
+    }
+
+    private readonly TextBox _filter = new() { Width = 160, Margin = new Padding(0, 3, 10, 3) };
+    private readonly Label _usage = new() { AutoSize = true, Anchor = AnchorStyles.Left };
+    private readonly CheckBox _largeTiles = new() { AutoSize = true, Anchor = AnchorStyles.Left };
+    private bool _layingOut;
+
+    private void RefreshMatches()
+    {
+        string query = _filter.Text.Trim();
+        int occupied = 0, matched = 0, capacity = 0;
+        foreach (var cell in _cells)
+        {
+            if (cell.IsActivated) capacity++;
+            bool filled = !cell.IsEmpty && !cell.IsValidEmpty && cell.ItemId.Length > 0;
+            if (filled) occupied++;
+            cell.Matches = query.Length == 0 || filled &&
+                (cell.ItemId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 cell.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 cell.Category.Contains(query, StringComparison.OrdinalIgnoreCase));
+            if (filled && cell.Matches) matched++;
+            cell.Invalidate();
+        }
+        _usage.Text = query.Length > 0 ? UiStrings.Format("grid.matches", matched, occupied)
+            : UiStrings.Format("overview.slots", occupied, capacity);
     }
 
     private void LayoutGridCells()
     {
-        int width = LogicalToDeviceUnits(CellWidth);
-        int height = LogicalToDeviceUnits(CellHeight);
-        int padding = LogicalToDeviceUnits(CellPadding);
+        if (_layingOut || _cells.Count == 0 || _gridContainer.ClientSize.Width <= 0) return;
+        _layingOut = true;
         _gridContainer.SuspendLayout();
-        _gridContainer.AutoScrollPosition = Point.Empty;
-        foreach (var cell in _cells)
+        try
         {
-            cell.Bounds = new Rectangle(
-                cell.GridX * (width + padding) + padding,
-                cell.GridY * (height + padding) + padding, width, height);
-            cell.Invalidate();
+            int columns = _cells.Max(c => c.GridX) + 1;
+            int gap = LogicalToDeviceUnits(4);
+            int room = _gridContainer.Width - SystemInformation.VerticalScrollBarWidth - gap;
+            int width = _largeTiles.Checked ? LogicalToDeviceUnits(CellWidth)
+                : Math.Clamp(room / columns - gap, LogicalToDeviceUnits(44), LogicalToDeviceUnits(CellWidth));
+            int height = Math.Min(LogicalToDeviceUnits(CellHeight), width + LogicalToDeviceUnits(30));
+            var scroll = _gridContainer.AutoScrollPosition;
+            foreach (var cell in _cells)
+                cell.SetBounds(scroll.X + cell.GridX * (width + gap) + gap,
+                    scroll.Y + cell.GridY * (height + gap) + gap, width, height);
         }
-        _gridContainer.ResumeLayout(true);
+        finally
+        {
+            _gridContainer.ResumeLayout(true);
+            _layingOut = false;
+        }
     }
 
     /// <summary>
@@ -1026,6 +1079,7 @@ public partial class InventoryGridPanel : UserControl
         }
         _gridContainer.Controls.Clear();
         _cells.Clear();
+        RefreshMatches();
         _selectedCell = null;
         ClearDetailPanel();
         _slots = null;
@@ -1221,6 +1275,7 @@ public partial class InventoryGridPanel : UserControl
             }
         }
         _gridContainer.Controls.AddRange(cellsToAdd);
+        RefreshMatches();
         LayoutGridCells();
 
         _gridContainer.ResumeLayout(false);
@@ -2419,7 +2474,7 @@ public partial class InventoryGridPanel : UserControl
         // Remove highlight from previous target
         if (_dragHighlightCell != null)
         {
-            _dragHighlightCell.BackColor = GetDefaultCellBackColor(_dragHighlightCell);
+            _dragHighlightCell.DropTarget = false;
             _dragHighlightCell.Invalidate();
         }
 
@@ -2432,18 +2487,10 @@ public partial class InventoryGridPanel : UserControl
             if (_dragHighlightCell.IsActivated || _dragHighlightCell.IsValidEmpty ||
                 (_dragHighlightCell.SlotData != null && !string.IsNullOrEmpty(_dragHighlightCell.ItemId)))
             {
-                _dragHighlightCell.BackColor = Color.FromArgb(80, 100, 180, 255);
+                _dragHighlightCell.DropTarget = true;
                 _dragHighlightCell.Invalidate();
             }
         }
-    }
-
-    /// <summary>
-    /// Returns the default background colour for a cell based on its state.
-    /// </summary>
-    private Color GetDefaultCellBackColor(SlotCell cell)
-    {
-        return _currentPalette.InventoryGridBg;
     }
 
     /// <summary>
@@ -2453,7 +2500,7 @@ public partial class InventoryGridPanel : UserControl
     {
         if (_dragHighlightCell != null)
         {
-            _dragHighlightCell.BackColor = GetDefaultCellBackColor(_dragHighlightCell);
+            _dragHighlightCell.DropTarget = false;
             _dragHighlightCell.Invalidate();
         }
         _dragSourceCell = null;
@@ -4373,6 +4420,9 @@ public partial class InventoryGridPanel : UserControl
 
     public void ApplyUiLocalisation()
     {
+        _filter.PlaceholderText = UiStrings.Get("grid.filter");
+        _largeTiles.Text = UiStrings.Get("grid.large");
+        RefreshMatches();
         // Resize controls
         _resizeWidthLabel.Text = UiStrings.Get("inventory.width");
         _resizeHeightLabel.Text = UiStrings.Get("inventory.height");
@@ -4578,6 +4628,8 @@ public partial class InventoryGridPanel : UserControl
     internal void ApplyThemePalette(ThemeColors.Palette p)
     {
         _currentPalette = p;
+        _detailIcon.BackColor = _pickerIcon.BackColor = p.InventoryIconBg;
+        _gridContainer.BackColor = p.Background;
         foreach (var cell in _cells)
             cell.ApplyPalette(p);
     }
@@ -4641,7 +4693,6 @@ public partial class InventoryGridPanel : UserControl
         // Cached display strings (computed once in UpdateDisplay, painted in OnPaint)
         private string _nameText = "";
         private bool _nameVisible;
-        private Color _nameForeColor = Color.White;
         private string _amountText = "";
         private bool _amountVisible;
         private string _pinText = "";
@@ -4655,6 +4706,9 @@ public partial class InventoryGridPanel : UserControl
 
         // Pin hover state for interactive feedback
         private bool _pinHovered;
+        private bool _hovered;
+        internal bool Matches = true;
+        internal bool DropTarget;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public int GridX { get; }
@@ -4762,7 +4816,7 @@ public partial class InventoryGridPanel : UserControl
             GridX = x;
             GridY = y;
             Size = new Size(width, height);
-            BorderStyle = BorderStyle.FixedSingle;
+            BorderStyle = BorderStyle.None;
             Cursor = Cursors.Hand;
             BackColor = _palette.InventoryGridBg;
 
@@ -4814,8 +4868,19 @@ public partial class InventoryGridPanel : UserControl
             }
         }
 
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            _hovered = true;
+            CheckMarquee();
+            Invalidate();
+        }
+
         protected override void OnMouseLeave(EventArgs e)
         {
+            _hovered = false;
+            StopMarquee();
+            Invalidate();
             base.OnMouseLeave(e);
             if (_pinHovered)
             {
@@ -4828,7 +4893,7 @@ public partial class InventoryGridPanel : UserControl
 
         private void CheckMarquee()
         {
-            if (!_nameVisible || string.IsNullOrEmpty(_nameText))
+            if (!_hovered || !_nameVisible || string.IsNullOrEmpty(_nameText))
             {
                 StopMarquee();
                 return;
@@ -4895,126 +4960,100 @@ public partial class InventoryGridPanel : UserControl
 
         // ---- Owner-drawn rendering ----
 
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            base.OnPaintBackground(e);
-
-            // Adjacency border on the panel background
-            if (ShowAdjacencyBorder && AdjacencyBorderColor != Color.Transparent)
-            {
-                var r = ClientRectangle;
-                using var pen = new Pen(AdjacencyBorderColor, 2f);
-                pen.Alignment = System.Drawing.Drawing2D.PenAlignment.Inset;
-                e.Graphics.DrawRectangle(pen, r);
-            }
-        }
+        protected override void OnPaintBackground(PaintEventArgs e) => e.Graphics.Clear(_palette.Background);
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            var cs = ClientSize;
-            int w = cs.Width;
-            int h = cs.Height;
-
-            // ---- Icon area (between name bar and amount bar) ----
-            // Draws the icon scaled to fit (Zoom) within the visible area between
-            // the name bar and amount bar.  No lift or clipping needed - the icon
-            // sits entirely within the container region so the class mini-icon and
-            // element badge at the top-left corner remain fully visible.
-            if (_displayImage != null)
+            var p = _palette;
+            int w = ClientSize.Width, h = ClientSize.Height;
+            if (w < 18 || h < 30) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int radius = Math.Min(w / 3, LogicalToDeviceUnits(8));
+            var box = Rectangle.Inflate(ClientRectangle, -1, -1);
+            using var shape = new GraphicsPath();
+            shape.AddRoundedRectangle(box, new Size(radius, radius));
+            bool filled = !IsEmpty && !IsValidEmpty;
+            Color tint = IsSupercharged ? p.WarningOrange :
+                ItemType.Contains("technology", StringComparison.OrdinalIgnoreCase) ? p.InfoBlue :
+                ItemType.Contains("product", StringComparison.OrdinalIgnoreCase) ? p.WarningOrange : p.Accent;
+            Color edge = DropTarget || _isSelected ? p.Accent : DamageFactor > 0 ? p.ErrorRed :
+                ShowAdjacencyBorder ? AdjacencyBorderColor : IsSupercharged ? p.WarningOrange :
+                _hovered ? p.SecondaryText : p.GridLineColor;
+            using var panel = new SolidBrush(!IsActivated ? p.InventorySlotDeactivated : filled ? p.CardBackground : p.InventoryGridBg);
+            g.FillPath(panel, shape);
+            using var wash = new SolidBrush(Color.FromArgb(_isSelected || DropTarget ? 65 : _hovered ? 42 : 22, tint));
+            if (filled || IsSupercharged || _hovered || _isSelected || DropTarget) g.FillPath(wash, shape);
+            if (!filled)
             {
-                int iconTop = NameBarHeight;
-                int iconHeight = h - NameBarHeight - AmountBarHeight;
-                if (iconHeight > 0)
-                {
-                    float scale = Math.Min((float)w / _displayImage.Width,
-                                           (float)iconHeight / _displayImage.Height);
-                    int iw = (int)(_displayImage.Width * scale);
-                    int ih = (int)(_displayImage.Height * scale);
-                    int ix = (w - iw) / 2;
-                    int iy = iconTop + (iconHeight - ih) / 2;
-                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                    g.DrawImage(_displayImage, ix, iy, iw, ih);
-                }
+                string symbol = !IsActivated ? "\uE72E" : IsSupercharged ? "\uE945" : "\uE710";
+                using var glyph = new Font("Segoe MDL2 Assets", 11f);
+                TextRenderer.DrawText(g, symbol, glyph, box, IsSupercharged ? p.WarningOrange :
+                    _hovered ? p.Accent : p.SecondaryText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
-
-            // ---- Name bar (top) ----
-            if (_nameVisible && !string.IsNullOrEmpty(_nameText))
+            else
             {
-                var nameRect = new Rectangle(0, 0, w, NameBarHeight);
-                using (var barBrush = new SolidBrush(Color.FromArgb(160, 0, 0, 0)))
-                    g.FillRectangle(barBrush, nameRect);
-
-                using var textBrush = new SolidBrush(_nameForeColor);
+                int inset = LogicalToDeviceUnits(4);
+                int top = NameBarHeight + inset;
+                int bottom = h - (_amountVisible ? AmountBarHeight + inset : inset);
+                if (_displayImage != null && bottom > top)
+                {
+                    float scale = Math.Min((float)(w - 2 * inset) / _displayImage.Width, (float)(bottom - top) / _displayImage.Height);
+                    int iw = (int)(_displayImage.Width * scale), ih = (int)(_displayImage.Height * scale);
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(_displayImage, (w - iw) / 2, top + (bottom - top - ih) / 2, iw, ih);
+                }
+                var header = new Rectangle(inset, 2, w - 2 * inset, NameBarHeight);
+                using var ink = new SolidBrush(IsSupercharged ? p.WarningOrange : p.ForegroundText);
+                using var format = new StringFormat
+                {
+                    Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center,
+                    FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter
+                };
                 if (_shouldScroll)
                 {
-                    // Marquee: scroll text left, wrapping
-                    var textWidth = (int)g.MeasureString(_nameText, SharedNameFont).Width;
-                    int x = -_marqueeOffset;
-                    while (x < w)
+                    var saved = g.Save();
+                    g.SetClip(header);
+                    int period = (int)g.MeasureString(_nameText, SharedNameFont).Width + 32;
+                    if (_marqueeOffset > period) _marqueeOffset = 0;
+                    for (int x = inset - _marqueeOffset; x < w; x += period)
+                        g.DrawString(_nameText, SharedNameFont, ink, x, 2);
+                    g.Restore(saved);
+                }
+                else g.DrawString(_nameText, SharedNameFont, ink, header, format);
+
+                if (_amountVisible)
+                {
+                    var bounds = new Rectangle(1, bottom - 1, w - 2, AmountBarHeight);
+                    string text = w < LogicalToDeviceUnits(76) && !IsTechChargeable ? Amount.ToString("N0", CultureInfo.CurrentCulture) : _amountText;
+                    g.DrawString(text, SharedAmountFont, ink, bounds, format);
+                    if (MaxAmount > 0 && Amount >= 0)
                     {
-                        g.DrawString(_nameText, SharedNameFont, textBrush, x, 0);
-                        x += textWidth + 40;
+                        int span = w - 2 * radius;
+                        int y = h - inset;
+                        using var rail = new Pen(p.GridLineColor, LogicalToDeviceUnits(2));
+                        using var progress = new Pen(tint, LogicalToDeviceUnits(2));
+                        g.DrawLine(rail, radius, y, radius + span, y);
+                        g.DrawLine(progress, radius, y, radius + (int)(span * Math.Min(1d, (double)Amount / MaxAmount)), y);
                     }
-                    if (_marqueeOffset > textWidth + 40) _marqueeOffset = 0;
-                }
-                else
-                {
-                    // Centred, ellipsis-trimmed
-                    using var sf = new StringFormat
-                    {
-                        Alignment = StringAlignment.Center,
-                        LineAlignment = StringAlignment.Center,
-                        FormatFlags = StringFormatFlags.NoWrap,
-                        Trimming = StringTrimming.EllipsisCharacter
-                    };
-                    g.DrawString(_nameText, SharedNameFont, textBrush, nameRect, sf);
                 }
             }
-
-            // ---- Amount bar (bottom) ----
-            if (_amountVisible && !string.IsNullOrEmpty(_amountText))
+            if (_pinVisible && (_hovered || IsPinnedForAutoStack))
             {
-                var amountRect = new Rectangle(0, h - AmountBarHeight, w, AmountBarHeight);
-                using (var barBrush = new SolidBrush(Color.FromArgb(128, 0, 0, 0)))
-                    g.FillRectangle(barBrush, amountRect);
-
-                using var amtBrush = new SolidBrush(Color.White);
-                using var sf = new StringFormat
-                {
-                    Alignment = StringAlignment.Center,
-                    LineAlignment = StringAlignment.Near,
-                    FormatFlags = StringFormatFlags.NoWrap,
-                    Trimming = StringTrimming.EllipsisCharacter
-                };
-                g.DrawString(_amountText, SharedAmountFont, amtBrush, amountRect, sf);
+                var pin = GetPinRect();
+                using var pinBg = new SolidBrush(p.NavBackground);
+                g.FillEllipse(pinBg, pin);
+                TextRenderer.DrawText(g, _pinText, SharedNameFont, pin, _pinHovered ? p.Accent : _pinForeColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
-
-            // ---- Pin indicator (bottom-right, above amount bar) ----
-            // Use TextRenderer (GDI) instead of Graphics.DrawString (GDI+)
-            // because GDI+ cannot render color emoji (lock and unlock) - they show as
-            // empty boxes.  TextRenderer correctly falls back to Segoe UI Emoji.
-            // These should change to a bitmap / SVG later like a lot of the other glyphs.
-            if (_pinVisible)
+            if (!Matches && !_hovered && !_isSelected)
             {
-                var pinRect = GetPinRect();
-                using (var pinBg = new SolidBrush(Color.FromArgb(128, 0, 0, 0)))
-                    g.FillRectangle(pinBg, pinRect);
-
-                Color pinColor = _pinHovered ? Color.White : _pinForeColor;
-                TextRenderer.DrawText(g, _pinText, SharedNameFont, pinRect, pinColor,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
-                    TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+                using var dim = new SolidBrush(Color.FromArgb(185, p.Background));
+                g.FillPath(dim, shape);
             }
-
-            // ---- Adjacency border (on top of everything) ----
-            if (ShowAdjacencyBorder && AdjacencyBorderColor != Color.Transparent)
-            {
-                using var pen = new Pen(AdjacencyBorderColor, 2f);
-                pen.Alignment = System.Drawing.Drawing2D.PenAlignment.Inset;
-                g.DrawRectangle(pen, ClientRectangle);
-            }
-
+            using var pen = new Pen(edge, LogicalToDeviceUnits(_isSelected || DropTarget || ShowAdjacencyBorder || IsSupercharged ? 2 : 1));
+            if (!IsActivated && !filled) pen.DashStyle = DashStyle.Dot;
+            g.DrawPath(pen, shape);
             base.OnPaint(e);
         }
 
@@ -5024,10 +5063,6 @@ public partial class InventoryGridPanel : UserControl
         {
             if (IsEmpty)
             {
-                // Disabled slot - not in ValidSlotIndices and no data
-                Color bg = _isSelected ? _palette.InventorySlotSelected : _palette.InventoryGridBg;
-                if (!IsActivated) bg = _palette.InventorySlotDeactivated;
-                BackColor = bg;
                 _displayImage = null;
                 ClassMiniIcon = null;
                 _nameText = "";
@@ -5045,19 +5080,9 @@ public partial class InventoryGridPanel : UserControl
 
             if (IsValidEmpty && string.IsNullOrEmpty(ItemId))
             {
-                Color bg;
-                if (IsSupercharged)
-                    bg = _isSelected ? Color.FromArgb(180, 160, 60) : Color.FromArgb(150, 114, 24);
-                else if (_isSelected)
-                    bg = Color.FromArgb(70, 100, 160);
-                else
-                    bg = Color.FromArgb(45, 45, 50);
-                if (!IsActivated) bg = Color.FromArgb(80, 30, 30);
-                BackColor = bg;
                 _displayImage = null;
                 ClassMiniIcon = null;
                 _nameText = IsSupercharged ? SuperchargeIndicator : "";
-                _nameForeColor = IsSupercharged ? Color.Gold : Color.White;
                 _nameVisible = IsSupercharged;
                 _amountText = "";
                 _amountVisible = false;
@@ -5070,34 +5095,6 @@ public partial class InventoryGridPanel : UserControl
                 return;
             }
 
-            // Set background color by item type
-            Color baseColor;
-            if (IsSupercharged)
-                baseColor = Color.FromArgb(150, 114, 24);
-            else if (_isSelected)
-                baseColor = Color.FromArgb(80, 120, 200);
-            else if (ItemType.Contains("technology", StringComparison.OrdinalIgnoreCase))
-                baseColor = Color.FromArgb(40, 60, 120);
-            else if (ItemType.Contains("product", StringComparison.OrdinalIgnoreCase))
-                baseColor = Color.FromArgb(120, 80, 30);
-            else if (ItemType.Contains("substance", StringComparison.OrdinalIgnoreCase))
-                baseColor = Color.FromArgb(30, 100, 100);
-            else if (!string.IsNullOrEmpty(ItemId))
-                baseColor = Color.FromArgb(60, 60, 60);
-            else
-                baseColor = _palette.InventoryGridBg;
-
-            if (!IsActivated && !_isSelected)
-                baseColor = Color.FromArgb(
-                    Math.Min(255, baseColor.R / 2 + 60),
-                    baseColor.G / 4,
-                    baseColor.B / 4);
-
-            // Background colour - adjacency border is drawn in OnPaint, no
-            // BorderStyle changes needed (changing BorderStyle shifts ClientSize
-            // by the border width, causing a visible "pop" on selection).
-            BackColor = baseColor;
-
             // Composite icon + class mini-icon + element badge into _displayImage
             BuildDisplayImage();
 
@@ -5106,7 +5103,6 @@ public partial class InventoryGridPanel : UserControl
             if (IsSupercharged && !string.IsNullOrEmpty(nameText))
                 nameText = SuperchargeIndicator + nameText;
             _nameText = nameText ?? "";
-            _nameForeColor = IsSupercharged ? Color.Gold : Color.White;
             _nameVisible = !string.IsNullOrEmpty(_nameText);
 
             // Amount text

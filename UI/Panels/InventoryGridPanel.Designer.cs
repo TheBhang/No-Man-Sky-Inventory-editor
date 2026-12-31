@@ -1,6 +1,7 @@
 #nullable enable
 using NMSE.Config;
 using NMSE.Core;
+using NMSE.Data;
 using NMSE.UI.Controls;
 using NMSE.UI.Util;
 
@@ -63,7 +64,7 @@ partial class InventoryGridPanel
         {
             Dock = DockStyle.Top,
             AutoSize = true,
-            Padding = new Padding(4, 4, 4, 0),
+            Padding = new Padding(6, 6, 6, 6),
             Visible = false
         };
 
@@ -71,7 +72,7 @@ partial class InventoryGridPanel
         _toolbarPanel = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
-            Padding = new Padding(4, 4, 4, 0),
+            Padding = new Padding(6, 6, 6, 6),
             FlowDirection = FlowDirection.LeftToRight,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -128,12 +129,22 @@ partial class InventoryGridPanel
             BackColor = ThemeManager.Effective == AppTheme.Dark ? ThemeColors.Dark.InventoryGridBg : Color.FromArgb(30, 30, 30)
         };
         splitContainer.Panel1.Controls.Add(_gridContainer);
+        var search = new FlowLayoutPanel
+        {
+            AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(6, 4, 6, 4), Tag = "theme:card"
+        };
+        _filter.PlaceholderText = UiStrings.Get("grid.filter");
+        _largeTiles.Text = UiStrings.Get("grid.large");
+        _largeTiles.CheckedChanged += (_, _) => LayoutGridCells();
+        search.Controls.AddRange([_filter, _largeTiles, _usage]);
+        splitContainer.Panel1.Controls.Add(search);
         splitContainer.Panel1.Controls.Add(_toolbarPanel);
         splitContainer.Panel1.Controls.Add(_infoPanel);
 
         // Right: detail/editor panel
         _detailPanel = new Panel
         {
+            Tag = "theme:card",
             Dock = DockStyle.Fill,
             Padding = new Padding(8),
             AutoScroll = true,
@@ -393,7 +404,7 @@ partial class InventoryGridPanel
         row++;
 
         // Apply button
-        _applyButton = new Button
+        _applyButton = new NMSE.UI.Controls.AccentButton
         {
             Text = "Apply Changes",
             Dock = DockStyle.Fill,
@@ -713,7 +724,7 @@ partial class InventoryGridPanel
         row++;
 
         // Picker Add/Replace Item button
-        _pickerApplyButton = new Button
+        _pickerApplyButton = new NMSE.UI.Controls.AccentButton
         {
             Text = "Add Item",
             Dock = DockStyle.Fill,

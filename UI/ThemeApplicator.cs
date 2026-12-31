@@ -119,7 +119,8 @@ internal static class ThemeApplicator
 				break;
 
 			case ListBox listBox:
-				listBox.BackColor = p.InputBackground;
+				listBox.BorderStyle = BorderStyle.None;
+                listBox.BackColor = p.CardBackground;
 				listBox.ForeColor = p.InputForeground;
 				break;
 
@@ -129,7 +130,8 @@ internal static class ThemeApplicator
 				break;
 
 			case TreeView treeView:
-				treeView.BackColor = p.InputBackground;
+				treeView.BorderStyle = BorderStyle.None;
+                treeView.BackColor = p.CardBackground;
 				treeView.ForeColor = p.InputForeground;
 				break;
 
@@ -152,7 +154,8 @@ internal static class ThemeApplicator
 				break;
 
 			case GroupBox groupBox:
-				groupBox.ForeColor = p.ForegroundText; // The title ignores an inherited colour
+				groupBox.BackColor = p.CardBackground;
+                groupBox.ForeColor = p.Accent; // The title ignores an inherited colour
 				break;
 
 			case LinkLabel linkLabel:
@@ -219,7 +222,7 @@ internal static class ThemeApplicator
 	private static bool IsInCard(Control control)
 	{
 		for (Control? c = control; c != null; c = c.Parent)
-			if (c.Tag is "theme:card") return true;
+			if (c is GroupBox || c.Tag is "theme:card") return true;
 		return false;
 	}
 
@@ -227,6 +230,11 @@ internal static class ThemeApplicator
 	{
 		grid.BackgroundColor = p.GridBackground;
 		grid.GridColor = p.GridLineColor;
+        grid.AlternatingRowsDefaultCellStyle.BackColor = p.CardBackground;
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = p.GridHeaderBackground;
+        grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = p.GridHeaderForeground;
+        if (grid.ColumnHeadersHeightSizeMode == DataGridViewColumnHeadersHeightSizeMode.EnableResizing)
+            grid.ColumnHeadersHeight = Math.Max(grid.ColumnHeadersHeight, grid.LogicalToDeviceUnits(30));
 
 		grid.DefaultCellStyle.BackColor = p.GridCellBackground;
 		grid.DefaultCellStyle.ForeColor = p.GridCellForeground;

@@ -236,7 +236,7 @@ internal static class MultitoolLogic
         string cls2 = classIndex >= 0 ? ToolClasses[classIndex] : "C";
 
         bool? isLarge = null;
-        try { isLarge = tool.GetBool("IsLarge"); } catch { }
+        try { if (tool.Contains("IsLarge")) isLarge = tool.GetBool("IsLarge"); } catch { }
 
         return new ToolData
         {

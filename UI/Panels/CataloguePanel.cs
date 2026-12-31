@@ -416,7 +416,7 @@ public partial class CataloguePanel : UserControl
         if (_knownWordGroups == null)
         {
             _knownWordGroups = new JsonArray();
-            playerState.Set("KnownWordGroups", _knownWordGroups);
+
         }
 
         if (_wordDatabase == null || _wordDatabase.Words.Count == 0) return;
@@ -499,7 +499,7 @@ public partial class CataloguePanel : UserControl
     {
         // Changes are written immediately via WordGrid_CellValueChanged,
         // but ensure the reference is set
-        if (_knownWordGroups != null)
+        if (_knownWordGroups != null && (_knownWordGroups.Length > 0 || playerState.Contains("KnownWordGroups")))
             playerState.Set("KnownWordGroups", _knownWordGroups);
     }
 
@@ -690,7 +690,8 @@ public partial class CataloguePanel : UserControl
             if (_glyphCheckBoxes[i].Checked)
                 runesBitfield |= (1 << i);
         }
-        CatalogueLogic.SaveGlyphBitfield(playerState, runesBitfield);
+        if (runesBitfield != 0 || playerState.Contains("KnownPortalRunes"))
+            CatalogueLogic.SaveGlyphBitfield(playerState, runesBitfield);
     }
 
     private void SetAllGlyphs(bool value)
@@ -1642,6 +1643,7 @@ public partial class CataloguePanel : UserControl
         var arr = playerState.GetArray("KnownRefinerRecipes");
         if (arr == null)
         {
+            if (_recipeGrid.Rows.Count == 0) return;
             arr = new JsonArray();
             playerState.Set("KnownRefinerRecipes", arr);
         }

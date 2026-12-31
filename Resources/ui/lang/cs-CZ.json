@@ -1,4 +1,7 @@
 {
+  "grid.filter": "Název, ID nebo kategorie",
+  "grid.large": "Velké sloty",
+  "grid.matches": "{0} z {1} položek",
   "history.back": "Zpět",
   "history.forward": "Znovu",
   "preset.load": "Načíst předvolbu",

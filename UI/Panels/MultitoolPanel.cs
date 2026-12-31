@@ -191,7 +191,7 @@ public partial class MultitoolPanel : UserControl
             if (multitools != null && _toolSelector.SelectedIndex >= 0 && _toolSelector.Items.Count > 0)
             {
                 // Save active multitool index (use tracked value, not current selection)
-                try { RawNumberGuard.SetInt(playerState, "ActiveMultioolIndex", _activeToolIndex); } catch { }
+                try { if (_activeToolIndex > 0 || playerState.Contains("ActiveMultioolIndex")) RawNumberGuard.SetInt(playerState, "ActiveMultioolIndex", _activeToolIndex); } catch { }
 
                 CommitCurrentTool();
             }
@@ -251,7 +251,7 @@ public partial class MultitoolPanel : UserControl
             };
 
             // Determine if this is the primary tool for syncing purposes
-            bool isPrimary = (_loadedToolIndex == _activeToolIndex);
+            bool isPrimary = _loadedToolIndex == _activeToolIndex && _playerState.Contains("WeaponInventory");
 
             MultitoolLogic.SaveToolData(tool, _playerState, values, isPrimary);
             _storeGrid.SaveInventory(tool.GetObject("Store"));
