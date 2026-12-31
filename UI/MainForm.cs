@@ -213,6 +213,9 @@ public partial class MainFormResources : Form
         _overviewPanel = new OverviewPanel();
         _overviewPanel.PageRequested += index => _tabControl.SelectedIndex = index;
         _overviewPanel.UpgradeRequested += ShowUpgrade;
+        _overviewPanel.OptimizeRequested += Optimize;
+        _overviewPanel.BalanceRequested += EditBalance;
+        _overviewPanel.HistoryRequested += () => NavigateHistory(0);
         _overviewPanel.FindRequested += () =>
         {
             if (_currentSaveData == null || !CheckJsonText()) return;
@@ -462,6 +465,7 @@ public partial class MainFormResources : Form
         toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Repaint Base...", null, OnToolsRepaintBase) { Enabled = false });
         toolsMenu.DropDownItems.Add(new ToolStripMenuItem("One-Click Upgrade...", null, (_, _) => ShowUpgrade(null)) { Enabled = false });
         toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Top Up Supplies...", null, OnToolsSupplies) { Enabled = false });
+        InstallEditingCommands(editMenu, toolsMenu);
         _menuStrip.Items.Add(toolsMenu);
 
         // Language menu (between Tools and Help)
@@ -776,6 +780,11 @@ public partial class MainFormResources : Form
             _rawJsonPanel.RefreshTree(_currentSaveData); // Drops the invalid text.
         }
 
+        if (_checkpoint.Enabled && _prevTabIndex >= 0 && _prevTabIndex != idx)
+        {
+            SyncAllPanelData(writeSettings: false);
+            RecordEdit(_tabControl.TabPages[_prevTabIndex].Text);
+        }
         // Purge the Catalogue panel when navigating away from it. CataloguePanel is one of
         // the heaviest panels (DataGridViews with icon images + scaled icon bitmap cache)
 		// and it is safe to reload on demand via the deferred loading path below.
@@ -997,7 +1006,7 @@ public partial class MainFormResources : Form
                 _rawJsonPanel.LoadData(_currentSaveData);
                 break;
             case OverviewTab:
-                _overviewPanel.LoadData(_currentSaveData, _database);
+                _overviewPanel.LoadData(_currentSaveData, _database, _iconManager);
                 break;
         }
     }
@@ -1007,7 +1016,7 @@ public partial class MainFormResources : Form
     /// Only syncs panels that have been loaded (deferred panels are skipped).
     /// Does NOT write to disk.
     /// </summary>
-    private void SyncAllPanelData()
+    private void SyncAllPanelData(bool writeSettings = true)
     {
         if (_currentSaveData == null) return;
 
@@ -1023,7 +1032,7 @@ public partial class MainFormResources : Form
         if (_loadedTabIndices.Contains(9)) _milestonePanel.SaveData(_currentSaveData);
         if (_loadedTabIndices.Contains(10)) _settlementPanel.SaveData(_currentSaveData);
         if (_loadedTabIndices.Contains(11)) _byteBeatPanel.SaveData(_currentSaveData);
-        if (_loadedTabIndices.Contains(12)) _accountPanel.SaveData(_currentSaveData);
+        if (_loadedTabIndices.Contains(12)) _accountPanel.SaveData(_currentSaveData, writeSettings);
         // Index 13 (Export Settings) has no save data to sync
         if (_loadedTabIndices.Contains(14)) _rawJsonPanel.SaveData(_currentSaveData);
 
@@ -2008,6 +2017,7 @@ public partial class MainFormResources : Form
             _statusLabel.Text = UiStrings.Format("status.loaded_save", Path.GetFileName(filePath), loadTimer.ElapsedMilliseconds.ToString("N0", CultureInfo.CurrentCulture));
             _rawJsonPanel.CaptureSavedBaseline(_currentSaveData, _accountPanel.AccountData);
             _hasUnsavedChanges = false;
+            StartHistory();
             SetupExternalWatcher(filePath);
         }
         catch (Exception ex)
@@ -2659,6 +2669,7 @@ public partial class MainFormResources : Form
             _statusLabel.Text = UiStrings.Format("status.loaded_xbox", slotId, loadTimer.ElapsedMilliseconds.ToString("N0", CultureInfo.CurrentCulture));
             _rawJsonPanel.CaptureSavedBaseline(_currentSaveData, _accountPanel.AccountData);
             _hasUnsavedChanges = false;
+            StartHistory();
             SetupExternalWatcher(null);
         }
         catch (Exception ex)
@@ -2739,6 +2750,7 @@ public partial class MainFormResources : Form
             _statusLabel.Text = UiStrings.Format("status.loaded_ps4", slotIndex, loadTimer.ElapsedMilliseconds.ToString("N0", CultureInfo.CurrentCulture));
             _rawJsonPanel.CaptureSavedBaseline(_currentSaveData, _accountPanel.AccountData);
             _hasUnsavedChanges = false;
+            StartHistory();
             SetupExternalWatcher(memoryDatPath);
         }
         catch (Exception ex)
@@ -2849,6 +2861,7 @@ public partial class MainFormResources : Form
 
             // Sync all panel data to in-memory JsonObjects
             SyncAllPanelData();
+            RecordEdit(_tabControl.SelectedTab?.Text ?? AppName);
 
             if (!ConfirmChanges()) return;
             _externalIgnoreUntilUtc = DateTime.UtcNow.AddSeconds(5);
@@ -3359,6 +3372,7 @@ public partial class MainFormResources : Form
                 _rawJsonPanel.CaptureBaseline(_currentSaveData);
                 _rawJsonPanel.CaptureSavedBaseline(_currentSaveData, _accountPanel.AccountData);
 
+                StartHistory();
                 // Imported JSON is not tied to a save file on disk; stop watching the
                 // previously loaded save.
                 SetupExternalWatcher(null);
@@ -3408,7 +3422,7 @@ public partial class MainFormResources : Form
     private void OnToolsRechargeAllTech(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
-        SyncAllPanelData();
+        if (!CaptureEdits()) return;
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
@@ -3416,12 +3430,13 @@ public partial class MainFormResources : Form
         if (count > 0) _hasUnsavedChanges = true;
         ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.recharged_all_tech", count);
+        if (count > 0) RecordEdit(_statusLabel.Text);
     }
 
     private void OnToolsRefillAllStacks(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
-        SyncAllPanelData();
+        if (!CaptureEdits()) return;
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
@@ -3429,12 +3444,13 @@ public partial class MainFormResources : Form
         if (count > 0) _hasUnsavedChanges = true;
         ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.refilled_all_stacks", count);
+        if (count > 0) RecordEdit(_statusLabel.Text);
     }
 
     private void OnToolsRepairAllSlots(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
-        SyncAllPanelData();
+        if (!CaptureEdits()) return;
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
@@ -3442,12 +3458,13 @@ public partial class MainFormResources : Form
         if (count > 0) _hasUnsavedChanges = true;
         ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.repaired_all_slots", count);
+        if (count > 0) RecordEdit(_statusLabel.Text);
     }
 
     private void OnToolsLeftoverTeleports(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
-        SyncForViewing();
+        if (!CaptureEdits()) return;
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
@@ -3467,12 +3484,13 @@ public partial class MainFormResources : Form
         _hasUnsavedChanges = true;
         ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.removed_teleports", count);
+        if (count > 0) RecordEdit(_statusLabel.Text);
     }
 
     private void OnToolsMissions(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
-        SyncForViewing();
+        if (!CaptureEdits()) return;
         if (_currentSaveData.GetObject("PlayerStateData") is not { } playerState) return;
 
         using var dialog = new MissionsDialog(playerState);
@@ -3483,7 +3501,7 @@ public partial class MainFormResources : Form
     private void OnToolsRepaintBase(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
-        SyncForViewing();
+        if (!CaptureEdits()) return;
         var bases = _currentSaveData.GetObject("PlayerStateData")?.GetArray("PersistentPlayerBases");
         var paintable = Enumerable.Range(0, bases?.Length ?? 0).Select(i => bases!.Get(i)).OfType<JsonObject>()
             .Where(b => BaseRepaintLogic.GetGroups(b).Count > 0).ToList();
@@ -3503,7 +3521,7 @@ public partial class MainFormResources : Form
     private void ShowUpgrade(UpgradeTarget? target)
     {
         if (_currentSaveData == null) return;
-        SyncForViewing();
+        if (!CaptureEdits()) return;
         if (_currentSaveData.GetObject("PlayerStateData") is not { } playerState) return;
         using var dialog = new UpgradeDialog(playerState, _database, target);
         dialog.ShowDialog(this);
@@ -3513,7 +3531,7 @@ public partial class MainFormResources : Form
     private void OnToolsSupplies(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
-        SyncForViewing();
+        if (!CaptureEdits()) return;
         if (_currentSaveData.GetObject("PlayerStateData") is not { } playerState) return;
         using var dialog = new SuppliesDialog(playerState, _database);
         dialog.ShowDialog(this);
@@ -3524,7 +3542,7 @@ public partial class MainFormResources : Form
     private void ChangeSalvagedData()
     {
         if (_currentSaveData == null) return;
-        SyncForViewing();
+        if (!CaptureEdits()) return;
         if (_currentSaveData.GetObject("PlayerStateData") is not { } playerState) return;
         int before = SuppliesLogic.Count(playerState, SuppliesLogic.SalvagedData);
         if (PromptDialog.AskNumber(this, UiStrings.Get("salvaged.title"), UiStrings.Get("salvaged.text"), before, 3000) is not { } wanted || wanted == before) return;
@@ -3534,6 +3552,7 @@ public partial class MainFormResources : Form
             _hasUnsavedChanges = true;
             ReloadLoadedPanels();
             _statusLabel.Text = UiStrings.Format("status.salvaged", reached);
+            RecordEdit(_statusLabel.Text);
         }
         if (reached < wanted)
             MessageBox.Show(this, UiStrings.Format("salvaged.full", reached), UiStrings.Get("salvaged.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -3546,12 +3565,13 @@ public partial class MainFormResources : Form
         // The pages still hold the state from before the change, so they must not be written back.
         ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format(statusKey, count);
+        RecordEdit(_statusLabel.Text);
     }
 
     private void OnToolsRepairAllTech(object? sender, EventArgs e)
     {
         if (_currentSaveData == null) return;
-        SyncAllPanelData();
+        if (!CaptureEdits()) return;
         var playerState = _currentSaveData.GetObject("PlayerStateData");
         if (playerState == null) return;
 
@@ -3559,6 +3579,7 @@ public partial class MainFormResources : Form
         if (count > 0) _hasUnsavedChanges = true;
         ReloadLoadedPanels();
         _statusLabel.Text = UiStrings.Format("status.repaired_all_tech", count);
+        if (count > 0) RecordEdit(_statusLabel.Text);
     }
 
     /// <summary>
@@ -3881,6 +3902,10 @@ public partial class MainFormResources : Form
 
     private void ApplyUiTexts()
     {
+        _undoEdit.Text = UiStrings.Get("history.undo");
+        _redoEdit.Text = UiStrings.Get("history.redo");
+        _showHistory.Text = UiStrings.Get("history.title");
+        _optimize.Text = UiStrings.Get("layout.title");
         // ---- Main Menus ----
         // Menu items are identified by their position, which is stable.
         // Language menu (index 3) is NOT localised - the BCP 47 tags stay as-is.
@@ -4458,6 +4483,12 @@ public partial class MainFormResources : Form
     {
         _hasUnsavedChanges = true;
         _rawJsonPanel.NotifyDataChanged();
+        if (!_syncingHistory && _currentSaveData != null && _history.Owns(_currentSaveData))
+        {
+            _checkpoint.Stop();
+            _checkpoint.Start();
+            UpdateCommands();
+        }
     }
 
     /// <summary>Gets the save data currently loaded in the editor.</summary>

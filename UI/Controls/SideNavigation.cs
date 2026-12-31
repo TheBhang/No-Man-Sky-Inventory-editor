@@ -20,7 +20,7 @@ internal sealed class SideNavigation : Panel
     public SideNavigation()
     {
         Dock = DockStyle.Left;
-        Width = 200;
+        Width = 212;
         AutoScroll = true;
         DoubleBuffered = true;
         Tag = "theme:custom"; // Paints itself, the theme walker leaves it alone.
@@ -164,12 +164,24 @@ internal sealed class SideNavigation : Panel
             var p = Palette;
             var g = e.Graphics;
             var back = Checked ? p.NavSelectedBackground : _hovered ? p.MenuHighlightBackground : p.NavBackground;
-            g.Clear(back);
+            g.Clear(p.NavBackground);
+            if (Checked || _hovered)
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var surface = new SolidBrush(back);
+                using var outline = new System.Drawing.Drawing2D.GraphicsPath();
+                int radius = Math.Min(Height / 2, LogicalToDeviceUnits(8));
+                if (radius > 0 && Width > radius * 2)
+                {
+                    outline.AddRoundedRectangle(ClientRectangle, new Size(radius, radius));
+                    g.FillPath(surface, outline);
+                }
+            }
             if (Checked)
             {
                 using var accent = new SolidBrush(p.Accent);
                 int inset = LogicalToDeviceUnits(6);
-                g.FillRectangle(accent, 0, inset, LogicalToDeviceUnits(3), Height - 2 * inset);
+                g.FillRectangle(accent, LogicalToDeviceUnits(3), inset, LogicalToDeviceUnits(3), Height - 2 * inset);
             }
 
             int x = LogicalToDeviceUnits(10);

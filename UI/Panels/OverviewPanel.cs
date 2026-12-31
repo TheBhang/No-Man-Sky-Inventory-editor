@@ -1,5 +1,7 @@
 using System.Globalization;
 using NMSE.Core;
+using NMSE.Core.Utilities;
+using System.Drawing.Drawing2D;
 using NMSE.Data;
 using NMSE.Models;
 using NMSE.UI.Controls;
@@ -21,7 +23,13 @@ internal sealed class OverviewPanel : UserControl
     /// <summary>Asks for the upgrade dialog; null means all parts.</summary>
     internal event Action<UpgradeTarget?>? UpgradeRequested;
     internal event Action? FindRequested;
-    private readonly Dictionary<string, ProgressBar> _meters = [];
+    internal event Action? OptimizeRequested;
+    internal event Action? HistoryRequested;
+    internal event Action<string>? BalanceRequested;
+    private readonly Dictionary<string, Emblem> _emblems = [];
+    private readonly FlowLayoutPanel _actions;
+    private bool _singleColumn;
+    private readonly Dictionary<string, Capacity> _meters = [];
     internal event Action? SuppliesRequested;
     internal event Action? SalvagedDataRequested;
     internal event Action? MissionsRequested;
@@ -31,17 +39,21 @@ internal sealed class OverviewPanel : UserControl
         SuspendLayout();
         AutoScroll = true;
         _title = new Label { AutoSize = true, Margin = new Padding(6, 0, 6, 0) };
-        FontManager.ApplyHeadingFont(_title, 16F);
+        FontManager.ApplyFont(_title, 20F, FontStyle.Bold);
         _texts.Add((_title, "overview.title"));
         _subtitle = new Label { AutoSize = true, Margin = new Padding(8, 0, 6, 6) };
 
-        var actions = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(4, 0, 0, 8) };
+        var actions = _actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill, Margin = new Padding(6, 6, 6, 8) };
         actions.Controls.Add(Button(new AccentButton(), "overview.upgrade_all", () => UpgradeRequested?.Invoke(null)));
         actions.Controls.Add(Button(new Button(), "overview.supplies", () => SuppliesRequested?.Invoke()));
 
         actions.Controls.Add(Button(new Button(), "finder.title", () => FindRequested?.Invoke()));
 
-        _cards = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(10, 10, 10, 10) };
+        actions.Controls.Add(Button(new Button(), "layout.title", () => OptimizeRequested?.Invoke()));
+        actions.Controls.Add(Button(new Button(), "history.title", () => HistoryRequested?.Invoke()));
+
+        _cards = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(16, 14, 16, 18) };
         _cards.SuspendLayout();
         _cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         _cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -69,6 +81,27 @@ internal sealed class OverviewPanel : UserControl
         _cards.ResumeLayout(false);
         Controls.Add(_cards);
         ResumeLayout(false);
+        Resize += (_, _) => ArrangeCards();
+        Load += (_, _) => ArrangeCards();
+    }
+
+    private void ArrangeCards()
+    {
+        int width = Math.Max(1, ClientSize.Width - _cards.Padding.Horizontal - LogicalToDeviceUnits(16));
+        _actions.MaximumSize = new Size(width, 0);
+        _subtitle.MaximumSize = new Size(width, 0);
+        bool narrow = width < LogicalToDeviceUnits(820);
+        if (_singleColumn == narrow) return;
+        _singleColumn = narrow;
+        _cards.SuspendLayout();
+        var children = _cards.Controls.Cast<Control>().ToArray();
+        _cards.Controls.Clear();
+        for (int i = 0; i < children.Length; i++)
+        {
+            _cards.Controls.Add(children[i]);
+            _cards.SetColumnSpan(children[i], narrow || i < 3 || i == children.Length - 1 ? 2 : 1);
+        }
+        _cards.ResumeLayout(true);
     }
 
     internal void ApplyUiLocalisation()
@@ -76,7 +109,7 @@ internal sealed class OverviewPanel : UserControl
         foreach (var (control, key) in _texts) control.Text = UiStrings.Get(key);
     }
 
-    internal void LoadData(JsonObject saveData, GameItemDatabase database)
+    internal void LoadData(JsonObject saveData, GameItemDatabase database, IconManager? icons)
     {
         if (saveData.GetObject("PlayerStateData") is not { } player) return;
         _cards.SuspendLayout();
@@ -109,6 +142,19 @@ internal sealed class OverviewPanel : UserControl
 
             var ship = UpgradeLogic.ObjectAt(player.GetArray("ShipOwnership"), UpgradeLogic.ActiveShipIndex(player));
             var shipTech = ship?.GetObject("Inventory_TechOnly");
+            ShowLook("overview.tool", tool, tool?.GetArray("Seed"), AppearancePresets.Multitool);
+            ShowLook("overview.ship", ship, ship?.GetObject("Resource")?.GetArray("Seed"), AppearancePresets.Starship);
+
+            void ShowLook(string key, JsonObject? owner, JsonArray? seed, string kind)
+            {
+                string? model = owner?.GetObject("Resource")?.GetString("Filename");
+                string? number = seed is { Length: > 1 } ? SeedHelper.NormalizeSeed(seed.Get(1)?.ToString()) : null;
+                var preset = AppearancePresets.All.FirstOrDefault(p => p.Kind == kind && number != null &&
+                    string.Equals(p.Filename, model, StringComparison.OrdinalIgnoreCase) && SeedHelper.NormalizeSeed(p.Seed) == number);
+                var emblem = _emblems[key];
+                emblem.Picture = preset == null ? null : icons?.GetIconForItem(preset.ProductId, database);
+                emblem.Invalidate();
+            }
             string type = StarshipLogic.GetLocalisedShipTypeName(StarshipLogic.LookupShipTypeName(ship?.GetObject("Resource")?.GetString("Filename") ?? ""));
             Set("ship_name", ship == null ? None : ship.Get("Name") is string { Length: > 0 } shipName ? $"{shipName} ({type})" : type);
             Set("ship_class", Class(ship?.GetObject("Inventory")));
@@ -126,7 +172,26 @@ internal sealed class OverviewPanel : UserControl
 
     private const string None = "–";
 
-    private void Set(string key, string text) => _values[key].Text = text;
+    private void Set(string key, string text)
+    {
+        var value = _values[key];
+        value.Text = text;
+        if (value is LinkLabel link) link.LinkColor = link.ActiveLinkColor = SideNavigation.Palette.Accent;
+        if (value.Tag is "grade") value.ForeColor = GradeColor(text);
+    }
+
+    internal static Color GradeColor(string grade)
+    {
+        bool dark = ThemeManager.Effective == AppTheme.Dark;
+        return grade switch
+        {
+            "S" => dark ? Color.Gold : Color.DarkGoldenrod,
+            "A" => dark ? Color.Plum : Color.DarkOrchid,
+            "B" => dark ? Color.LightSkyBlue : Color.RoyalBlue,
+            "X" => dark ? Color.Salmon : Color.Firebrick,
+            _ => SideNavigation.Palette.SecondaryText
+        };
+    }
 
     private static string Number(decimal value) => value.ToString("N0", CultureInfo.CurrentCulture);
 
@@ -141,6 +206,7 @@ internal sealed class OverviewPanel : UserControl
         meter.Visible = capacity > 0;
         meter.Maximum = Math.Max(1, capacity);
         meter.Value = Math.Min(used, meter.Maximum);
+        meter.Invalidate();
     }
 
     private static string Modules(JsonObject? inventory, GameItemDatabase database)
@@ -152,8 +218,9 @@ internal sealed class OverviewPanel : UserControl
     private Button Button(Button button, string key, Action click)
     {
         button.AutoSize = true;
-        button.Padding = new Padding(8, 3, 8, 3);
-        button.Margin = new Padding(0, 0, 8, 0);
+        button.Padding = new Padding(11, 5, 11, 5);
+        button.Cursor = Cursors.Hand;
+        button.Margin = new Padding(0, 0, 8, 5);
         button.Click += (_, _) => click();
         _texts.Add((button, key));
         return button;
@@ -161,10 +228,10 @@ internal sealed class OverviewPanel : UserControl
 
     private TableLayoutPanel Card(string titleKey, string[] rows, params Button[] buttons)
     {
-        var card = new TableLayoutPanel
+        var card = new Surface
         {
             Tag = "theme:card", ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Dock = DockStyle.Fill, Padding = new Padding(14, 10, 14, 12), Margin = new Padding(6),
+            Dock = DockStyle.Fill, Padding = new Padding(18, 12, 18, 10), Margin = new Padding(7),
         };
         card.SuspendLayout();
         card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -172,13 +239,31 @@ internal sealed class OverviewPanel : UserControl
         var title = new Label { AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
         FontManager.ApplyFont(title, 11F, FontStyle.Bold);
         _texts.Add((title, titleKey));
-        card.Controls.Add(title, 0, 0);
-        card.SetColumnSpan(title, 2);
+        var heading = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 6) };
+        var emblem = new Emblem(titleKey) { Size = new Size(38, 38), Margin = new Padding(0, 0, 10, 0) };
+        _emblems[titleKey] = emblem;
+        title.Anchor = AnchorStyles.Left;
+        title.Margin = Padding.Empty;
+        heading.Controls.AddRange([emblem, title]);
+        card.Controls.Add(heading, 0, 0);
+        card.SetColumnSpan(heading, 2);
         int row = 1;
         foreach (string key in rows)
         {
             var value = new Label { AutoSize = true, Margin = new Padding(0, 3, 0, 3), UseMnemonic = false };
             _values[key] = value;
+            if (key is "units" or "nanites" or "quicksilver" or "salvaged")
+            {
+                var link = new LinkLabel { AutoSize = true, Margin = new Padding(0, 3, 0, 3), LinkBehavior = LinkBehavior.HoverUnderline };
+                link.LinkClicked += (_, _) =>
+                {
+                    if (key == "salvaged") SalvagedDataRequested?.Invoke();
+                    else BalanceRequested?.Invoke(key);
+                };
+                _values[key] = value = link;
+                FontManager.ApplyFont(value, 10F, FontStyle.Bold);
+            }
+            if (key is "ship_class" or "tool_class") value.Tag = "grade";
             if (rows.Length > 1)
             {
                 var caption = new Label { AutoSize = true, Margin = new Padding(0, 3, 18, 3) };
@@ -187,7 +272,7 @@ internal sealed class OverviewPanel : UserControl
                 card.Controls.Add(value, 1, row++);
                 if (key.EndsWith("_tech", StringComparison.Ordinal) || key.EndsWith("_cargo", StringComparison.Ordinal))
                 {
-                    var meter = new ProgressBar { Height = 6, Dock = DockStyle.Top, Margin = new Padding(0, 0, 12, 4) };
+                    var meter = new Capacity { Height = 6, Dock = DockStyle.Top, Margin = new Padding(0, 0, 12, 4) };
                     _meters.Add(key, meter);
                     card.Controls.Add(meter, 1, row++);
                 }
@@ -207,5 +292,67 @@ internal sealed class OverviewPanel : UserControl
         card.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // Buttons line up along the bottom edge.
         card.ResumeLayout(false);
         return card;
+    }
+
+    private sealed class Surface : TableLayoutPanel
+    {
+        public Surface() { DoubleBuffered = true; ResizeRedraw = true; }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var palette = SideNavigation.Palette;
+            e.Graphics.Clear(palette.Background);
+            int radius = LogicalToDeviceUnits(12);
+            if (Width <= 2 * radius || Height <= 2 * radius) return;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var shape = new GraphicsPath();
+            shape.AddRoundedRectangle(Rectangle.Inflate(ClientRectangle, -1, -1), new Size(radius, radius));
+            using var fill = new SolidBrush(palette.CardBackground);
+            using var line = new Pen(palette.GridLineColor);
+            e.Graphics.FillPath(fill, shape);
+            e.Graphics.DrawPath(line, shape);
+        }
+    }
+
+    private sealed class Emblem(string key) : Control
+    {
+        internal Image? Picture;
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var palette = SideNavigation.Palette;
+            var graphics = e.Graphics;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.Clear(palette.CardBackground);
+            using var tint = new SolidBrush(Color.FromArgb(28, palette.Accent));
+            graphics.FillEllipse(tint, ClientRectangle);
+            if (Picture != null)
+            {
+                graphics.DrawImage(Picture, ClientRectangle);
+                return;
+            }
+            string glyph = key switch
+            {
+                "overview.character" => "\uE77B", "overview.money" => "\uE8C7",
+                "overview.ship" => "\uE709", "overview.tool" => "\uE90F", _ => "\uE9D5"
+            };
+            using var icons = new Font("Segoe MDL2 Assets", 14);
+            TextRenderer.DrawText(graphics, glyph, icons, ClientRectangle, palette.Accent,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+    }
+
+    private sealed class Capacity : Control
+    {
+        internal int Maximum;
+        internal int Value;
+        public Capacity() { DoubleBuffered = true; ResizeRedraw = true; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var palette = SideNavigation.Palette;
+            e.Graphics.Clear(palette.GridLineColor);
+            if (Maximum <= 0 || Width < 1) return;
+            using var fill = new SolidBrush(Value == Maximum ? palette.WarningOrange : palette.Accent);
+            e.Graphics.FillRectangle(fill, 0, 0, Width * Value / Maximum, Height);
+        }
     }
 }

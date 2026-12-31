@@ -1,0 +1,73 @@
+using NMSE.Core;
+using NMSE.Data;
+using NMSE.Models;
+using NMSE.UI.Dialogs;
+
+namespace NMSE.UI;
+
+// Compiled only by the Windows CI job, after the release build.
+public partial class MainFormResources
+{
+    [STAThread]
+    public static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        UiStrings.SetDirectory(Path.Combine(AppContext.BaseDirectory, "Resources", "ui", "lang"));
+        UiStrings.Load("en-GB");
+        using var form = new MainFormResources();
+        form.PerformStartup();
+        form.Show();
+        form.CheckOverview();
+    }
+
+    private void CheckOverview()
+    {
+        var save = JsonObject.Parse("""
+        {"CommonStateData":{"SaveName":"Voyager","TotalPlayTime":84720},
+         "PlayerStateData":{"Units":1358000,"Nanites":28000,"Specials":1150,
+         "Inventory":{"Slots":[],"ValidSlotIndices":[{"X":0,"Y":0}]},
+         "Inventory_TechOnly":{"Width":3,"Height":1,"ValidSlotIndices":[{"X":0,"Y":0},{"X":1,"Y":0},{"X":2,"Y":0}],"Slots":[]},
+         "Multitools":[{"Name":"Surveyor","Store":{"Class":{"InventoryClass":"S"},"Slots":[],"ValidSlotIndices":[]}}],
+         "ShipOwnership":[{"Name":"Horizon","Inventory":{"Class":{"InventoryClass":"A"},"Slots":[],"ValidSlotIndices":[]}}]}}
+        """);
+        var tech = save.GetObject("PlayerStateData")!.GetObject("Inventory_TechOnly")!;
+        tech.GetArray("Slots")!.Add(UpgradeLogic.NewSlot("JET1", "Technology", 80, 100, 0, 0));
+        tech.GetArray("Slots")!.Add(UpgradeLogic.NewSlot("UP_JET4#00001", "Technology", -1, 0, 2, 0));
+        _currentSaveData = save;
+        _loadedTabIndices.Add(OverviewTab);
+        _rawJsonPanel.CaptureSavedBaseline(save, null);
+        UpdateEditorLockState();
+        _foldersButton.Checked = false;
+        LoadPanelForTab(OverviewTab);
+        StartHistory();
+        var original = save.ToString();
+        using (var preview = new EditReviewDialog([("overview.character", tech)], _database))
+        {
+            preview.Show();
+            Application.DoEvents();
+            preview.LayoutPlan!.Apply();
+        }
+        ApplyToolChanges("layout.applied", 1);
+        var optimized = save.ToString();
+        if (optimized == original) throw new Exception("No layout change");
+        NavigateHistory(-1);
+        if (save.ToString() != original || _hasUnsavedChanges) throw new Exception("Undo failed");
+        NavigateHistory(1);
+        if (save.ToString() != optimized || !_hasUnsavedChanges) throw new Exception("Redo failed");
+        using var review = new EditReviewDialog(_history);
+        review.Show();
+        Application.DoEvents();
+        review.Hide();
+        WindowState = FormWindowState.Normal;
+        foreach (var (theme, width) in new[] { (AppTheme.Dark, 1360), (AppTheme.Light, 980) })
+        {
+            ThemeManager.SetTheme(theme);
+            Size = new Size(width, 900);
+            Application.DoEvents();
+            using var image = new Bitmap(Width, Height);
+            DrawToBitmap(image, new Rectangle(0, 0, Width, Height));
+            image.Save($"overview-{theme}.png", System.Drawing.Imaging.ImageFormat.Png);
+        }
+    }
+}

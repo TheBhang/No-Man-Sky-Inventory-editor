@@ -100,24 +100,13 @@ internal static class ThemeApplicator
 				break;
 
 			case Button button:
-				if (ThemeManager.Effective == AppTheme.Dark)
-				{
-					button.BackColor = p.ButtonBackground;
-					button.ForeColor = p.ButtonForeground;
-					button.FlatStyle = FlatStyle.Flat;
-					button.FlatAppearance.BorderColor = p.MenuBorder;
-					button.Paint -= PaintDisabledText;
-					button.Paint += PaintDisabledText;
-				}
-				else
-				{
-					button.UseVisualStyleBackColor = true;
-					button.ResetBackColor();
-					button.ResetForeColor();
-					button.FlatStyle = button.FlatAppearance.BorderSize == 0
-						? FlatStyle.Flat
-						: FlatStyle.Standard;
-				}
+				button.BackColor = p.ButtonBackground;
+				button.ForeColor = p.ButtonForeground;
+				button.FlatStyle = FlatStyle.Flat;
+				button.FlatAppearance.BorderColor = p.MenuBorder;
+				button.FlatAppearance.MouseOverBackColor = p.MenuHighlightBackground;
+				button.Paint -= PaintDisabledText;
+				button.Paint += PaintDisabledText;
 				break;
 
 			case NumericUpDown numeric:
@@ -167,7 +156,7 @@ internal static class ThemeApplicator
 				break;
 
 			case LinkLabel linkLabel:
-				linkLabel.LinkColor = p.InfoBlue;
+				linkLabel.LinkColor = IsInCard(linkLabel) ? p.Accent : p.InfoBlue;
 				break;
 
 			case JsonSyntaxTextBox jsonBox:
@@ -193,6 +182,9 @@ internal static class ThemeApplicator
 				separator.BackColor = p.ToolStripBorder;
 				break;
 
+			case Label { Tag: "grade" } grade:
+				grade.ForeColor = Panels.OverviewPanel.GradeColor(grade.Text);
+				break;
 			case Label label:
 				if (ThemeManager.Effective == AppTheme.Dark)
 					label.ForeColor = p.ForegroundText;
@@ -245,10 +237,11 @@ internal static class ThemeApplicator
 		grid.RowHeadersDefaultCellStyle.BackColor = p.GridHeaderBackground;
 		grid.RowHeadersDefaultCellStyle.ForeColor = p.GridHeaderForeground;
 
-		if (ThemeManager.Effective == AppTheme.Dark)
-			grid.EnableHeadersVisualStyles = false;
-		else
-			grid.EnableHeadersVisualStyles = true;
+		grid.EnableHeadersVisualStyles = false;
+		grid.BorderStyle = BorderStyle.None;
+		grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+		grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+		grid.DefaultCellStyle.SelectionForeColor = Color.White;
 	}
 
 	private static void ApplyTabControl(TabControl tab, ThemeColors.Palette p)

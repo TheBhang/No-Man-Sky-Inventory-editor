@@ -573,7 +573,7 @@ public partial class AccountPanel : UserControl
     /// Additionally writes both to the MXML file if configured.
     /// Does NOT write to disk for account data; that happens in MainForm.OnSave().
     /// </summary>
-    public void SaveData(JsonObject saveData)
+    public void SaveData(JsonObject saveData, bool writeSettings = true)
     {
         if (_accountData == null) return;
 
@@ -663,7 +663,7 @@ public partial class AccountPanel : UserControl
 
         // Additionally write to the MXML file (PC platforms only).
         // Console platforms (Xbox, PS4, Switch) do not use MXML files.
-        if (UsesMxml)
+        if (writeSettings && UsesMxml)
         {
             // Older NMSE versions wrote entitlement reward IDs into UnlockedPlatformRewards,
             // which the game strips on load. Pass them as managed-but-absent so any leftover
