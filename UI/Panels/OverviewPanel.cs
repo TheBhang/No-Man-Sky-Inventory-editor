@@ -20,6 +20,8 @@ internal sealed class OverviewPanel : UserControl
     internal event Action<int>? PageRequested;
     /// <summary>Asks for the upgrade dialog; null means all parts.</summary>
     internal event Action<UpgradeTarget?>? UpgradeRequested;
+    internal event Action? FindRequested;
+    private readonly Dictionary<string, ProgressBar> _meters = [];
     internal event Action? SuppliesRequested;
     internal event Action? SalvagedDataRequested;
     internal event Action? MissionsRequested;
@@ -36,6 +38,8 @@ internal sealed class OverviewPanel : UserControl
         var actions = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(4, 0, 0, 8) };
         actions.Controls.Add(Button(new AccentButton(), "overview.upgrade_all", () => UpgradeRequested?.Invoke(null)));
         actions.Controls.Add(Button(new Button(), "overview.supplies", () => SuppliesRequested?.Invoke()));
+
+        actions.Controls.Add(Button(new Button(), "finder.title", () => FindRequested?.Invoke()));
 
         _cards = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(10, 10, 10, 10) };
         _cards.SuspendLayout();
@@ -85,9 +89,9 @@ internal sealed class OverviewPanel : UserControl
                 + (player.Get("SaveSummary") is string { Length: > 0 } summary ? " · " + summary : "");
 
             var suit = player.GetObject(ExosuitLogic.TechInventoryKey);
-            Set("suit_tech", Slots(suit));
+            SetSlots("suit_tech", suit);
             Set("suit_modules", Modules(suit, database));
-            Set("suit_cargo", Slots(player.GetObject(ExosuitLogic.CargoInventoryKey)));
+            SetSlots("suit_cargo", player.GetObject(ExosuitLogic.CargoInventoryKey));
 
             Set("units", Number(MainStatsLogic.ReadRawStatValue(player, "Units")));
             Set("nanites", Number(MainStatsLogic.ReadRawStatValue(player, "Nanites")));
@@ -100,7 +104,7 @@ internal sealed class OverviewPanel : UserControl
             var store = tool?.GetObject("Store");
             Set("tool_name", tool == null || tools == null ? None : MultitoolLogic.BuildToolList(tools).Find(t => t.DataIndex == toolIndex)?.DisplayName ?? None);
             Set("tool_class", Class(store));
-            Set("tool_tech", Slots(store));
+            SetSlots("tool_tech", store);
             Set("tool_modules", Modules(store, database));
 
             var ship = UpgradeLogic.ObjectAt(player.GetArray("ShipOwnership"), UpgradeLogic.ActiveShipIndex(player));
@@ -108,9 +112,9 @@ internal sealed class OverviewPanel : UserControl
             string type = StarshipLogic.GetLocalisedShipTypeName(StarshipLogic.LookupShipTypeName(ship?.GetObject("Resource")?.GetString("Filename") ?? ""));
             Set("ship_name", ship == null ? None : ship.Get("Name") is string { Length: > 0 } shipName ? $"{shipName} ({type})" : type);
             Set("ship_class", Class(ship?.GetObject("Inventory")));
-            Set("ship_tech", Slots(shipTech));
+            SetSlots("ship_tech", shipTech);
             Set("ship_modules", Modules(shipTech, database));
-            Set("ship_cargo", Slots(ship?.GetObject("Inventory")));
+            SetSlots("ship_cargo", ship?.GetObject("Inventory"));
 
             var started = MissionLogic.Lines
                 .Where(l => MissionLogic.IsStarted(player, l) && MissionLogic.CountDone(player, l) < l.Steps.Length)
@@ -128,8 +132,16 @@ internal sealed class OverviewPanel : UserControl
 
     private static string Class(JsonObject? inventory) => inventory?.GetObject("Class")?.GetString("InventoryClass") ?? None;
 
-    private static string Slots(JsonObject? inventory) => inventory == null ? None
-        : UiStrings.Format("overview.slots", inventory.GetArray("Slots")?.Length ?? 0, inventory.GetArray("ValidSlotIndices")?.Length ?? 0);
+    private void SetSlots(string key, JsonObject? inventory)
+    {
+        int used = inventory?.GetArray("Slots")?.Length ?? 0;
+        int capacity = inventory?.GetArray("ValidSlotIndices")?.Length ?? 0;
+        Set(key, inventory == null ? None : UiStrings.Format("overview.slots", used, capacity));
+        var meter = _meters[key];
+        meter.Visible = capacity > 0;
+        meter.Maximum = Math.Max(1, capacity);
+        meter.Value = Math.Min(used, meter.Maximum);
+    }
 
     private static string Modules(JsonObject? inventory, GameItemDatabase database)
     {
@@ -173,6 +185,12 @@ internal sealed class OverviewPanel : UserControl
                 _texts.Add((caption, "overview." + key));
                 card.Controls.Add(caption, 0, row);
                 card.Controls.Add(value, 1, row++);
+                if (key.EndsWith("_tech", StringComparison.Ordinal) || key.EndsWith("_cargo", StringComparison.Ordinal))
+                {
+                    var meter = new ProgressBar { Height = 6, Dock = DockStyle.Top, Margin = new Padding(0, 0, 12, 4) };
+                    _meters.Add(key, meter);
+                    card.Controls.Add(meter, 1, row++);
+                }
             }
             else
             {

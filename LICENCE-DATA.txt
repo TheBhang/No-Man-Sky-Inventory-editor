@@ -1,7 +1,7 @@
-Použitá data třetích stran
+Third-party data notices
 
 ==============================
-nms-mission-progress (koncové hodnoty misí)
+nms-mission-progress (mission completion values)
 ==============================
 MIT License
 
@@ -26,7 +26,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================
-nms-mission-editor (pořadí a návaznost misí)
+nms-mission-editor (mission order and dependencies)
 ==============================
 MIT License
 
@@ -51,7 +51,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================
-No Man's Sky Base Builder (názvy barev, doklady o barvách dílů)
+No Man's Sky Base Builder (colour names and part colour references)
 ==============================
 MIT License
 

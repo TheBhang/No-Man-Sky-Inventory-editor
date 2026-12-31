@@ -11,6 +11,24 @@ namespace NMSE.Tests;
 /// <summary>Tests for the checks around saving, leftover teleports and the Czech UI table.</summary>
 public class SaveSafetyTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SaveCopy_VerifiesAndNeverOverwritesExistingFile(bool compress)
+    {
+        string directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string path = Path.Combine(directory, "copy.hg");
+            var original = JsonObject.Parse("""{"A":1}""");
+            SaveFileManager.SaveCopy(path, original, null, compress);
+            Assert.Throws<IOException>(() => SaveFileManager.SaveCopy(path, JsonObject.Parse("""{"A":2}"""), null, compress));
+            Assert.Equal(1, SaveFileManager.LoadSaveFile(path).GetInt("A"));
+            Assert.Single(Directory.GetFiles(directory));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     [Fact]
     public void Compare_IdenticalSaves_ReportsNothing()
     {

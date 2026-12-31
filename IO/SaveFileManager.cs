@@ -520,32 +520,34 @@ public class SaveFileManager
     /// memory.dat backs up memory.dat plus any *.hg files.
     /// </summary>
     /// <param name="saveDirectory">The save directory to back up.</param>
-    public static void BackupSaveDirectory(string saveDirectory)
+    public static void BackupSaveDirectory(string saveDirectory, string? protectedArchive = null)
     {
-        string backupRoot = ResolveBackupRoot();
-
-        string dirName = new DirectoryInfo(saveDirectory).Name;
-        string backupPattern = $"{dirName}_*.zip";
-        var existingBackups = Directory.GetFiles(backupRoot, backupPattern)
-            .OrderBy(f => File.GetCreationTimeUtc(f))
-            .ToList();
-
-        // If there are 10 or more backups, delete the oldest one
-        if (existingBackups.Count >= 10)
+        string root = ResolveBackupRoot();
+        string prefix = new DirectoryInfo(saveDirectory).Name + "_";
+        string destination = Path.Combine(root, $"{prefix}{DateTime.UtcNow:yyyyMMdd_HHmmss_fffffff}_{Guid.NewGuid():N}.zip");
+        string temporary = destination + ".tmp";
+        try
         {
-            File.Delete(existingBackups[0]);
-            existingBackups.RemoveAt(0);
+            CreateFilteredZip(saveDirectory, temporary);
+            using (var zip = ZipFile.OpenRead(temporary))
+            {
+                if (zip.Entries.Count == 0) throw new IOException("No save files found for backup.");
+                foreach (var entry in zip.Entries)
+                {
+                    using var stream = entry.Open();
+                    stream.CopyTo(Stream.Null);
+                }
+            }
+            File.Move(temporary, destination);
         }
+        finally { File.Delete(temporary); }
 
-        string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-        string backupName = $"{dirName}_{timestamp}.zip";
-        string backupPath = Path.Combine(backupRoot, backupName);
-
-        // Avoid zipping if already exists for this second
-        if (!File.Exists(backupPath))
-        {
-            CreateFilteredZip(saveDirectory, backupPath);
-        }
+        var previous = Directory.GetFiles(root, prefix + "*.zip")
+            .Where(file => !string.Equals(file, destination, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(File.GetCreationTimeUtc);
+        foreach (string file in previous.Skip(9))
+            if (!string.Equals(file, protectedArchive, StringComparison.OrdinalIgnoreCase))
+                File.Delete(file);
     }
 
     /// <summary>
@@ -627,7 +629,7 @@ public class SaveFileManager
         var entry = FindEntryByName(zip, fileName);
         if (entry == null) return false;
 
-        entry.ExtractToFile(destinationPath, overwrite: true);
+        RestoreEntry(entry, destinationPath);
         return true;
     }
 
@@ -650,7 +652,8 @@ public class SaveFileManager
         using var zip = ZipFile.OpenRead(zipPath);
         foreach (var entry in zip.Entries)
         {
-            string entryPath = entry.FullName;
+            string entryPath = entry.FullName.Replace('\\', '/');
+            if (entryPath.EndsWith("/", StringComparison.Ordinal)) continue;
             if (string.IsNullOrEmpty(entryPath)) continue;
 
             string fullPath;
@@ -663,18 +666,29 @@ public class SaveFileManager
                 continue;
             }
 
-            if (!fullPath.StartsWith(basePrefix, StringComparison.OrdinalIgnoreCase))
+            if (!fullPath.StartsWith(basePrefix, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 continue;
 
             string? parent = Path.GetDirectoryName(fullPath);
             if (!string.IsNullOrEmpty(parent))
                 Directory.CreateDirectory(parent);
 
-            entry.ExtractToFile(fullPath, overwrite: true);
+            RestoreEntry(entry, fullPath);
             written.Add(fullPath);
         }
 
         return written;
+    }
+
+    private static void RestoreEntry(ZipArchiveEntry entry, string destination)
+    {
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            entry.ExtractToFile(temporary);
+            File.Move(temporary, destination, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
     }
 
     /// <summary>
@@ -685,7 +699,7 @@ public class SaveFileManager
     {
         foreach (var entry in zip.Entries)
         {
-            string entryName = Path.GetFileName(entry.FullName.Replace('/', Path.DirectorySeparatorChar));
+            string entryName = Path.GetFileName(entry.FullName.Replace('\\', '/'));
             if (string.Equals(entryName, fileName, StringComparison.OrdinalIgnoreCase))
                 return entry;
         }
@@ -707,6 +721,7 @@ public class SaveFileManager
         foreach (string filePath in EnumerateBackupFilesSafe(sourceDir))
         {
             string fullFilePath = Path.GetFullPath(filePath);
+            if (string.Equals(fullFilePath, Path.GetFullPath(zipPath), StringComparison.OrdinalIgnoreCase)) continue;
             if (!fullFilePath.StartsWith(basePath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 continue;
 
@@ -825,12 +840,12 @@ public class SaveFileManager
     /// Writes to a temporary file next to the target and then swaps it in, so an interrupted
     /// write (crash, full disk) leaves the previous save intact.
     /// </summary>
-    private static void WriteFileAtomically(string filePath, byte[] bytes)
+    internal static void WriteFileAtomically(string filePath, byte[] bytes)
     {
-        string tempPath = filePath + ".nmse-tmp";
+        string tempPath = filePath + "." + Guid.NewGuid().ToString("N") + ".nmse-tmp";
         try
         {
-            using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 stream.Write(bytes, 0, bytes.Length);
                 stream.Flush(flushToDisk: true);
@@ -946,10 +961,30 @@ public class SaveFileManager
         header[0x5E] = (byte)((dataSize >> 16) & 0xFF);
         header[0x5F] = (byte)((dataSize >> 24) & 0xFF);
 
-        // Write header + JSON data
-using var outFs = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None);
-        outFs.Write(header, 0, 0x70);
-        outFs.Write(dataBytes, 0, dataBytes.Length);
+        WriteFileAtomically(filePath, [.. header, .. dataBytes]);
+    }
+
+    internal static void VerifySave(string path, JsonObject expected)
+    {
+        if (LoadSaveFile(path).ToString() != expected.ToString())
+            throw new IOException("Save verification failed.");
+    }
+
+    internal static void SaveCopy(string destination, JsonObject data, string? headerSource, bool compress)
+    {
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            if (headerSource != null)
+            {
+                File.Copy(headerSource, temporary);
+                SaveNomanSkyFile(temporary, data);
+            }
+            else SaveToFile(temporary, data, compress);
+            VerifySave(temporary, data);
+            File.Move(temporary, destination);
+        }
+        finally { File.Delete(temporary); }
     }
 
     /// <summary>

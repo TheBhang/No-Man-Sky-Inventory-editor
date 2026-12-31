@@ -11,7 +11,7 @@
 		<PlatformTarget>x64</PlatformTarget>
 		<DefineConstants>$(DefineConstants);WINFORMS</DefineConstants>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
-		<AssemblyTitle>NO MAN'S SAVE EDITOR</AssemblyTitle>
+		<AssemblyTitle>No Man's Sky Inventory Editor</AssemblyTitle>
 		<Description>NO MAN'S SAVE EDITOR (Open Source Save Editor for No Man's Sky)</Description>
 		<ApplicationIcon>Resources\app\NMSE.ico</ApplicationIcon>
 
@@ -93,6 +93,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Content Include="README.md;LICENSE;LICENCE-DATA.txt;CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Resources\map\**\*">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
@@ -191,8 +192,8 @@
 			<FileVersion>$(NmseVersion).0</FileVersion>
 			<InformationalVersion>$(NmseVersion)</InformationalVersion>
 			<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-			<Product>NMSE</Product>
-			<Company>NMSE</Company>
+			<Product>No Man's Sky Inventory Editor</Product>
+			<Company>TheBhang</Company>
 		</PropertyGroup>
 
 		<!-- Write the generated partial class with VerMajor, VerMinor, VerPatch -->

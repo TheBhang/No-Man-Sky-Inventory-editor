@@ -1,50 +1,43 @@
-# No Man Sky - Inventory editor
+# No Man’s Sky Inventory Editor
 
-Český editor savů pro **No Man's Sky** (7.16 Forsaken & Holiday) na Windows. Zdarma a s otevřeným kódem.
+Edit a No Man’s Sky save on Windows, search your inventories and review changes before writing them back. Maintained by **TheBhang**. The interface opens in English on first launch. Choose another language, including Czech, from **Language**.
 
-[**Stáhnout**](../../releases/latest) · [Co umí navíc](UPRAVY.md) · [Nahlásit chybu](../../issues)
+**[Download the Windows x64 ZIP](https://github.com/TheBhang/No-Man-Sky-Inventory-editor/releases/latest/download/NMS-Inventory-Editor-win-x64.zip)** · [Release history](https://github.com/TheBhang/No-Man-Sky-Inventory-editor/releases) · [Report a problem](https://github.com/TheBhang/No-Man-Sky-Inventory-editor/issues)
 
-![Přehled savu](docs/img/cz/prehled.png)
+## Get started
 
-## Co umí
+1. Close the game. Keep a separate copy of your save folder.
+2. Extract the entire ZIP into a writable folder such as Documents. The .NET runtime is included.
+3. Run **NMSE.exe**. Windows may show a SmartScreen prompt because the executable is unsigned.
+4. Choose a slot and file, then click **Load**. Start with a copy of your Steam save.
+5. On **Overview**, select **Find in inventories** to search by item name, internal ID or location. Select **Show issues only** to inspect duplicate positions, invalid quantities and missing IDs.
+6. Use **Save** to review changes and back up the loaded save before writing. **Save a copy** creates a separate .hg file and keeps the original open. A standalone copy excludes account files and platform metadata.
 
-- **Přehled savu:** postava, loď, multi-tool, měny a rozdělané mise na jedné stránce.
-- **Vylepšení na jedno kliknutí:** stupně Low, Medium a Max pro postavu, multi-tool i loď. Předem vidíte každou změnu.
-- **Doplnění zásob:** palivo, střelivo, suroviny a výrobky, a také Salvaged Data (buried technology).
-- **Galerie vzhledů:** 113 lodí a multi-toolů s obrázky a vlastní uložené vzhledy.
-- **Mise a základny:** dokončení řad misí, přebarvení základny, odstranění teleportů zrušených základen.
-- **Bezpečné ukládání:** seznam změn před uložením, povinná záloha a kontrola zapsaného savu.
-- A všechno, co umí původní NMSE: inventáře, lodě, flotila, exocrafty, společníci, osady, katalog a editor JSON.
+## What you can edit
 
-| Vylepšení | Galerie |
-|---|---|
-| ![Vylepšení na jedno kliknutí](docs/img/cz/vylepseni.png) | ![Galerie vzhledů](docs/img/cz/galerie.png) |
+- Inspect equipment, currencies, active missions and inventory capacity on the overview.
+- Upgrade your exosuit, ship or multi-tool with a preview. Top up supplies, recharge technology and sort cargo.
+- Browse 113 ship and multi-tool appearances or keep a collection of your own.
+- Manage bases, settlements, companions, fleets, rewards and mission progress. Completing a mission line can skip rewards.
+- Inspect raw JSON, export data and restore backups from the Edit menu.
 
-## Instalace
+## Compatibility
 
-1. Stáhněte ZIP z [Releases](../../releases/latest) a celý ho rozbalte, třeba do Dokumentů. Nedávejte ho do Program Files, editor si vedle sebe ukládá nastavení a zálohy.
-2. Spusťte `NMSE.exe`. Program není digitálně podepsaný, takže se může ozvat Windows SmartScreen.
-3. Před ukládáním úplně vypněte hru. Zálohy najdete ve složce `Save Backups`.
+This release targets No Man’s Sky 7.16 on Windows x64. The main workflow is Steam. The Windows interface and in-game loading have not been verified for this release. Treat other platforms as experimental. PS4 memory.dat supports inspection and JSON export only. Xbox container saves use their own save and restore workflow. Avoid editing while cloud sync is running.
 
-Testováno automaticky a na kopiích savů ze Steamu, ne důkladně přímo ve hře. Používáte na vlastní riziko, zálohy si nechte.
+For detailed panel instructions see the [inherited user guide](docs/user/README.md). Some screenshots and menu locations refer to earlier versions.
 
-## Sestavení ze zdrojového kódu
+## Build and test
 
-Potřebujete .NET 10 SDK na Windows.
+With the .NET 10 SDK installed, run the following from the repository root.
 
-```
-dotnet publish NMSE.csproj -c Release -p:PublishAot=false --self-contained true
+```sh
 dotnet test NMSE.Tests/NMSE.Tests.csproj
+dotnet publish NMSE.csproj -c Release -p:PublishAot=false --self-contained true
 ```
 
-## Původ a licence
+## Credits and source
 
-**No Man Sky - Inventory editor** je upravená verze editoru [**NMSE** od vectorcmdr](https://github.com/vectorcmdr/NMSE) a jeho přispěvatelů, vychází z verze 1.7.4 (commit `6186f8c`). Většina programu je jejich práce. Tahle verze není oficiální, její chyby proto hlaste tady, ne autorovi originálu. Původní popis je v [README-NMSE.md](README-NMSE.md).
+TheBhang maintains this modified edition based on [NMSE 1.7.4](https://github.com/vectorcmdr/NMSE) by vectorcmdr and contributors. See the [change history](CHANGELOG.md), [upstream documentation](README-NMSE.md), [AGPL-3.0 license](LICENSE) and [third-party notices](LICENCE-DATA.txt). The upstream project excludes game-derived portions from its license. No Man’s Sky and its artwork belong to Hello Games. This unofficial project is independent of Hello Games.
 
-Úpravy (31. 12. 2026, seznam v [UPRAVY.md](UPRAVY.md)) vznikly s pomocí AI (Claude).
-
-Licence je [AGPL-3.0](LICENSE) jako u originálu. Podle autora NMSE se nevztahuje na části odvozené ze hry. Data misí a barev: [LICENCE-DATA.txt](LICENCE-DATA.txt). No Man's Sky a obrázky ze hry patří Hello Games, projekt s nimi není nijak spojený.
-
----
-
-**English:** No Man Sky - Inventory editor is an unofficial modified version of [NMSE](https://github.com/vectorcmdr/NMSE) by vectorcmdr and contributors: Czech translation, a reworked UI, one-click upgrades, supplies, a look gallery, mission tools and safer saving. The English UI is included (menu *Language* / *Jazyk*). Licensed under AGPL-3.0; please report bugs of this version here, not upstream.
+[Source code for version 2.0.0](https://github.com/TheBhang/No-Man-Sky-Inventory-editor/tree/v2.0.0)

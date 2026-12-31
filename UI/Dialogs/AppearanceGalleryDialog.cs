@@ -220,7 +220,7 @@ internal sealed class AppearanceGalleryDialog : Form
         _typeFilter.SelectedIndex = 1;
         Fill();
         foreach (ListViewItem item in _list.Items)
-            if (item.Tag == tile) item.Selected = true;
+            if (ReferenceEquals(item.Tag, tile)) item.Selected = true;
     }
 
     private void RemoveSelected()

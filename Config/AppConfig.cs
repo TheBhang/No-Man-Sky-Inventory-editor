@@ -178,7 +178,7 @@ public class AppConfig
 
     public string Language
     {
-        get => GetProperty("Language") ?? (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "cs" ? "cs-CZ" : "en-GB");
+        get => GetProperty("Language") ?? "en-GB";
         set => SetProperty("Language", value);
     }
 

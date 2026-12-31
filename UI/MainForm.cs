@@ -16,14 +16,14 @@ namespace NMSE.UI;
 
 public partial class MainFormResources : Form
 {
-    public const string AppName = "No Man Sky - Inventory editor";
+    public const string AppName = "No Man's Sky Inventory Editor";
     // VerMajor, VerMinor, VerPatch and SuppGameRel are generated from version.json into BuildInfo.g.cs
     public const string IconPath = "Resources/app/NMSE.ico";
     public const string GitHubUrl = "https://github.com/TheBhang/No-Man-Sky-Inventory-editor";
-    public const string ReleaseNotesUrl = "https://github.com/vectorcmdr/NMSE/releases/latest";
+    public const string ReleaseNotesUrl = GitHubUrl + "/releases/latest";
     public const string SponsorUrl = "https://github.com/sponsors/vectorcmdr";
     public const string GitHubCreatorUrl = "https://github.com/vectorcmdr";
-    public const string UserGuideUrl = "https://github.com/vectorcmdr/NMSE/blob/main/docs/user/README.md";
+    public const string UserGuideUrl = GitHubUrl + "/blob/main/docs/user/README.md";
 
     // Strips + buttons
     private readonly MenuStrip _menuStrip;
@@ -213,6 +213,14 @@ public partial class MainFormResources : Form
         _overviewPanel = new OverviewPanel();
         _overviewPanel.PageRequested += index => _tabControl.SelectedIndex = index;
         _overviewPanel.UpgradeRequested += ShowUpgrade;
+        _overviewPanel.FindRequested += () =>
+        {
+            if (_currentSaveData == null || !CheckJsonText()) return;
+            SyncForViewing();
+            if (_currentSaveData.GetObject("PlayerStateData") is not { } player) return;
+            using var finder = new InventoryFinder(player, _database);
+            finder.ShowDialog(this);
+        };
         _overviewPanel.SuppliesRequested += () => OnToolsSupplies(this, EventArgs.Empty);
         _overviewPanel.SalvagedDataRequested += ChangeSalvagedData;
         _overviewPanel.MissionsRequested += () => OnToolsMissions(this, EventArgs.Empty);
@@ -338,7 +346,7 @@ public partial class MainFormResources : Form
         BackColor = SystemColors.Control;
         DoubleBuffered = true;
         AutoScaleMode = AutoScaleMode.Font;
-        Text = $"{AppName} - Build {VerMajor}.{VerMinor}.{VerPatch} ({SuppGameRel}) - upravená verze NMSE";
+        Text = $"{AppName} - Build {VerMajor}.{VerMinor}.{VerPatch} ({SuppGameRel}) · TheBhang";
         ClientSize = new Size(1280, 800);
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(960, 600);
@@ -2247,7 +2255,7 @@ public partial class MainFormResources : Form
 
         bool dirty = HasUnsavedEdits();
 
-        if (decision == ExternalChangeDecision.Action.Reload)
+        if (decision == ExternalChangeDecision.Action.Reload && !dirty && !_hasUnsavedChanges)
         {
             // Auto reload mode: apply the change without asking.
             ReloadFromExternalChange(dirty);
@@ -2607,6 +2615,7 @@ public partial class MainFormResources : Form
                 return;
             }
 
+            _loadedXboxSlot = slotId;
             _currentFilePath = containersIndexPath; // Track the containers.index path
             SaveFileManager.TryDetectActiveContext(_currentSaveData);
 
@@ -2779,6 +2788,7 @@ public partial class MainFormResources : Form
 
     /// <summary>Whether the most recent <see cref="OnSave"/> call wrote the save.</summary>
     private bool _lastSaveSucceeded;
+    private string? _loadedXboxSlot;
 
     /// <summary>
     /// Shows what differs from the save on disk and asks whether to write it. Returns true
@@ -2808,6 +2818,18 @@ public partial class MainFormResources : Form
         _lastSaveSucceeded = false;
         if (_currentSaveData == null || _currentFilePath == null) return;
 
+        if (_detectedPlatform == SaveFileManager.Platform.XboxGamePass &&
+            (_xboxSavePath == null || _loadedXboxSlot == null || _loadedXboxSlot != GetCurrentXboxSlotIdentifier()
+             || !string.Equals(_xboxSavePath, _currentFilePath, PathComparison)))
+        {
+            MessageBox.Show(this, UiStrings.Get("dialog.no_save_slot"), AppName);
+            return;
+        }
+        if (_ps4MemoryDatPath != null)
+        {
+            MessageBox.Show(this, UiStrings.Get("safe.container"), AppName);
+            return;
+        }
         // The running game keeps the save in memory and would overwrite the edit.
         if (_detectedPlatform is SaveFileManager.Platform.Steam or SaveFileManager.Platform.GOG
                 or SaveFileManager.Platform.XboxGamePass
@@ -2825,18 +2847,20 @@ public partial class MainFormResources : Form
             this.ActiveControl = null;
             if (!CheckJsonText()) return;
 
-            // Ignore external-change events caused by our own writes.
-            _externalIgnoreUntilUtc = DateTime.UtcNow.AddSeconds(5);
-
             // Sync all panel data to in-memory JsonObjects
             SyncAllPanelData();
 
             if (!ConfirmChanges()) return;
             _externalIgnoreUntilUtc = DateTime.UtcNow.AddSeconds(5);
 
+            if (SaveSafetyLogic.IsGameRunning())
+            {
+                MessageBox.Show(this, UiStrings.Get("dialog.game_running"), AppName);
+                return;
+            }
             // Backup the save directory before writing (always, not just when changes detected)
             string backupRoot = "";
-            string? saveDir = Path.GetDirectoryName(_currentFilePath);
+            string? saveDir = _xboxSavePath ?? Path.GetDirectoryName(_currentFilePath);
             if (saveDir != null)
             {
                 try
@@ -2869,6 +2893,9 @@ public partial class MainFormResources : Form
                     string slotId = identifiers[fileIdx];
                     var savedSlot = SaveFileManager.SaveXboxSave(_xboxSavePath, slotId, _currentSaveData);
 
+                    if (SaveFileManager.LoadXboxSave(_xboxSavePath, slotId)?.ToString() != _currentSaveData.ToString())
+                        throw new IOException(UiStrings.Get("dialog.verify_failed"));
+
                     // The write replaces the blob files with new GUID-named ones, so the
                     // cached path must be refreshed or the file combo reads a deleted file
                     // and shows the 1601 epoch timestamp until the directory is re-selected.
@@ -2886,6 +2913,8 @@ public partial class MainFormResources : Form
                         _saveFileCombo.SelectedIndex = keepFileIdx;
                 }
 
+                else throw new IOException(UiStrings.Get("dialog.verify_failed"));
+
                 // Save account data (season rewards, etc.) to the AccountData blob.
                 // Account data uses raw LZ4 block compression, not NMS streaming.
                 if (_accountPanel.AccountData != null)
@@ -2899,8 +2928,7 @@ public partial class MainFormResources : Form
                     : UiStrings.Format("status.save_written_with_backup", Path.GetFileName(_xboxSavePath), backupRoot);
                 _rawJsonPanel.CaptureSavedBaseline(_currentSaveData, _accountPanel.AccountData);
                 _hasUnsavedChanges = false;
-                SnapshotExternalFileTimes();
-                _externalDiverged = false;
+                SetupExternalWatcher(_currentFilePath);
                 _lastSaveSucceeded = true;
                 MessageBox.Show(this, UiStrings.Get("dialog.save_success"), UiStrings.Get("dialog.success"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -2910,20 +2938,10 @@ public partial class MainFormResources : Form
             // Determine slot index for meta writing
             int metaSlotIdx = _saveSlotCombo.SelectedIndex >= 0 ? _saveSlotCombo.SelectedIndex : 0;
 
-			// PS4 SaveWizard streaming (.hg with NOMANSKY header): write back in same format.
-            // Use _ps4NomanSkyPath (original file) for the header template since _currentFilePath
-            // may have been changed by Save As and the new file may not exist yet.
-            if (_ps4NomanSkyPath != null && _currentFilePath != null)
+            if (_ps4NomanSkyPath != null)
             {
                 SaveFileManager.SaveNomanSkyFile(_ps4NomanSkyPath, _currentSaveData);
-
-                // Rename/copy to _currentFilePath if it differs from the original.
-                if (!string.Equals(_ps4NomanSkyPath, _currentFilePath, StringComparison.OrdinalIgnoreCase))
-                {
-                    File.Copy(_ps4NomanSkyPath, _currentFilePath, overwrite: true);
-                    // Update _ps4NomanSkyPath so subsequent saves target the new file.
-                    _ps4NomanSkyPath = _currentFilePath;
-                }
+                SaveFileManager.VerifySave(_ps4NomanSkyPath, _currentSaveData);
 
                 // Write account data file to disk (if loaded). macOS account data is
                 // MXML-sourced and is written by the account panel's MXML sync instead.
@@ -2941,8 +2959,7 @@ public partial class MainFormResources : Form
                     : UiStrings.Format("status.save_written_with_backup", Path.GetFileName(_currentFilePath), backupRoot);
                 _rawJsonPanel.CaptureSavedBaseline(_currentSaveData, _accountPanel.AccountData);
                 _hasUnsavedChanges = false;
-                SnapshotExternalFileTimes();
-                _externalDiverged = false;
+                SetupExternalWatcher(_currentFilePath);
                 _lastSaveSucceeded = true;
                 MessageBox.Show(this, UiStrings.Get("dialog.save_success"), UiStrings.Get("dialog.success"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -2984,9 +3001,7 @@ public partial class MainFormResources : Form
                 : UiStrings.Format("status.save_written_with_backup", Path.GetFileName(_currentFilePath!), backupRoot);
                 _rawJsonPanel.CaptureSavedBaseline(_currentSaveData, _accountPanel.AccountData);
                 _hasUnsavedChanges = false;
-                // Re-arm the watcher: wgs writes rotate the blob GUIDs, so the watched
-                // data path must be refreshed from the updated containers.index.
-                SetupExternalWatcher(null);
+                SetupExternalWatcher(_currentFilePath);
                 _lastSaveSucceeded = true;
                 MessageBox.Show(this, UiStrings.Get("dialog.save_success"), UiStrings.Get("dialog.success"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -3003,32 +3018,72 @@ public partial class MainFormResources : Form
     {
         if (_currentSaveData == null) return;
 
+        if (_ps4MemoryDatPath != null || _detectedPlatform == SaveFileManager.Platform.XboxGamePass)
+        {
+            MessageBox.Show(this, UiStrings.Get("safe.container"), AppName);
+            return;
+        }
         using var dialog = new SaveFileDialog
         {
-            Filter = UiStrings.Get("dialog.save_as_filter"),
-            Title = UiStrings.Get("dialog.save_as_title")
+            Filter = "NMS (*.hg)|*.hg",
+            Title = UiStrings.Get("dialog.save_as_title"),
+            CreatePrompt = false,
+            OverwritePrompt = false
         };
-
-        if (dialog.ShowDialog(this) == DialogResult.OK)
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
         {
-            string? previousPath = _currentFilePath;
-            _currentFilePath = dialog.FileName;
-            OnSave(sender, e);
-            if (!_lastSaveSucceeded) _currentFilePath = previousPath;
+            ActiveControl = null;
+            if (!CheckJsonText()) return;
+            SyncAllPanelData();
+            if (File.Exists(dialog.FileName))
+            {
+                MessageBox.Show(this, UiStrings.Get("safe.new_file"), AppName);
+                return;
+            }
+            if (!ConfirmChanges()) return;
+            if (SaveSafetyLogic.IsGameRunning())
+            {
+                MessageBox.Show(this, UiStrings.Get("dialog.game_running"), AppName);
+                return;
+            }
+            SaveFileManager.SaveCopy(dialog.FileName, _currentSaveData, _ps4NomanSkyPath,
+                _detectedPlatform != SaveFileManager.Platform.PS4);
+            MessageBox.Show(this, UiStrings.Get("safe.copied"), AppName);
         }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, UiStrings.Format("dialog.save_failed", ex.Message), AppName);
+        }
+    }
+
+    private bool PrepareRestore(string directory, string archive)
+    {
+        if (!ConfirmDiscardEdits()) return false;
+        if (SaveSafetyLogic.IsGameRunning())
+        {
+            MessageBox.Show(this, UiStrings.Get("dialog.game_running"), AppName);
+            return false;
+        }
+        SaveFileManager.BackupSaveDirectory(directory, archive);
+        return true;
     }
 
     private void OnReload(object? sender, EventArgs e)
     {
         if (_currentFilePath != null)
         {
-            PopulateSaveSlots();
-            LoadSaveData(_currentFilePath);
+            if (ConfirmDiscardEdits()) ReloadCurrentSave();
         }
     }
 
     private void OnRestoreBackup(object? sender, EventArgs e)
     {
+        if (_xboxSavePath != null)
+        {
+            RestoreXboxBackup();
+            return;
+        }
         if (_currentFilePath == null) return;
 
         string? saveDir = Path.GetDirectoryName(_currentFilePath);
@@ -3076,6 +3131,7 @@ public partial class MainFormResources : Form
 
         try
         {
+            if (!PrepareRestore(saveDir, backupPath)) return;
             var restored = SaveFileManager.RestoreBackupToDirectory(backupPath, saveDir);
             if (restored.Count == 0)
             {
@@ -3094,8 +3150,41 @@ public partial class MainFormResources : Form
         }
     }
 
+    private void RestoreXboxBackup()
+    {
+        if (_xboxSavePath == null || _loadedXboxSlot == null) return;
+        var backups = SaveFileManager.FindBackupZips(_xboxSavePath);
+        if (backups.Count == 0)
+        {
+            MessageBox.Show(this, UiStrings.Get("dialog.no_backup_zips"), AppName);
+            return;
+        }
+        using var picker = new BackupPickerDialog(backups);
+        if (picker.ShowDialog(this) != DialogResult.OK || picker.SelectedZipPath is not { } archive) return;
+        try
+        {
+            string files = BuildBackupFileList(SaveFileManager.GetBackupEntryNames(archive), 15);
+            string prompt = UiStrings.Format("dialog.restore_all_confirm", files, Path.GetFileName(archive),
+                File.GetCreationTime(archive).ToString("g", CultureInfo.CurrentCulture));
+            if (MessageBox.Show(this, prompt, AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes || !PrepareRestore(_xboxSavePath, archive)) return;
+            SaveFileManager.RestoreBackupToDirectory(archive, _xboxSavePath);
+            ReloadXboxAccountData();
+            LoadXboxSaveData(_xboxSavePath, _loadedXboxSlot);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, UiStrings.Format("dialog.restore_failed", ex.Message), AppName);
+        }
+    }
+
     private void OnRestoreBackupSingle(object? sender, EventArgs e)
     {
+        if (_xboxSavePath != null)
+        {
+            MessageBox.Show(this, UiStrings.Get("menu.edit.restore_backup_all").Replace("&", ""), AppName);
+            return;
+        }
         if (_currentFilePath == null) return;
 
         string? saveDir = Path.GetDirectoryName(_currentFilePath);
@@ -3142,6 +3231,7 @@ public partial class MainFormResources : Form
 
         try
         {
+            if (!PrepareRestore(saveDir, backupPath)) return;
             if (!SaveFileManager.RestoreFileFromBackup(backupPath, fileName, _currentFilePath))
             {
                 MessageBox.Show(this, UiStrings.Format("dialog.restore_file_not_found", fileName, backupName), UiStrings.Get("dialog.restore_backup_single"),
@@ -3990,7 +4080,6 @@ public partial class MainFormResources : Form
                                             .ConfigureAwait(true);
             if (update != null)
             {
-                // The official package would replace this modified build, so only point to it.
                 _statusLabel.Text = UiStrings.Get("update.available");
                 if (MessageBox.Show(this, UiStrings.Get("update.upstream_available"), UiStrings.Get("update.title"),
                         MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)

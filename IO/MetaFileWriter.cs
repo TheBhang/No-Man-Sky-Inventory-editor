@@ -407,7 +407,7 @@ public static class MetaFileWriter
         uint[] encrypted = MetaCrypto.Encrypt(uintData, storageSlot, iterations);
         byte[] encryptedBytes = UIntsToBytes(encrypted);
 
-        File.WriteAllBytes(metaPath, encryptedBytes);
+        SaveFileManager.WriteFileAtomically(metaPath, encryptedBytes);
     }
 
     /// <summary>
@@ -457,7 +457,7 @@ public static class MetaFileWriter
             writer.Write(decompressedSize);  // offset 8, 4 bytes: decompressed size
             ms.Position = 36;
             writer.Write(decompressedSize);  // offset 36, 4 bytes: decompressed size (duplicate)
-            File.WriteAllBytes(metaPath, buffer);
+            SaveFileManager.WriteFileAtomically(metaPath, buffer);
             return;
         }
 
@@ -525,7 +525,7 @@ public static class MetaFileWriter
                 WriteSaveNameAndSummary(writer, info, ms, SWITCH_META_BEFORE_DIFFICULTY, bufferLen);
             }
 
-            File.WriteAllBytes(metaPath, buffer);
+            SaveFileManager.WriteFileAtomically(metaPath, buffer);
         }
     }
 
@@ -589,7 +589,7 @@ public static class MetaFileWriter
             writer.Write(decompressedSize);   // offset 8, 4 bytes: decompressed size
             ms.Position = 36;
             writer.Write(decompressedSize);   // offset 36, 4 bytes: decompressed size (duplicate)
-            File.WriteAllBytes(metaPath, buffer);
+            SaveFileManager.WriteFileAtomically(metaPath, buffer);
             return;
         }
 
@@ -684,7 +684,7 @@ public static class MetaFileWriter
                 writer.Write(tagBytes); // offset 316, 64 bytes: difficulty preset type string
             }
 
-            File.WriteAllBytes(metaPath, buffer);
+            SaveFileManager.WriteFileAtomically(metaPath, buffer);
         }
     }
 

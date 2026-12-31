@@ -14,8 +14,8 @@ namespace NMSE.Core;
 public static class UpdateService
 {
     // Configurable release source
-    public const string GitHubOwner = "vectorcmdr";
-    public const string GitHubRepo  = "NMSE";
+    public const string GitHubOwner = "TheBhang";
+    public const string GitHubRepo  = "No-Man-Sky-Inventory-editor";
 
     /// <summary>GitHub API URL for the latest published release.</summary>
     public static string ReleasesApiUrl =>
