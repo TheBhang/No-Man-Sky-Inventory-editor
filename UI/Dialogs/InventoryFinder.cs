@@ -41,11 +41,14 @@ internal sealed class InventoryFinder : Form
                 int y = index?.Get("Y") as int? ?? -1;
                 int amount = slot.Get("Amount") as int? ?? 0;
                 int max = slot.Get("MaxAmount") as int? ?? 0;
+                // A procedural, uncharged upgrade stores -1 instead of a stack count.
+                if (amount == -1 && max <= 0 && id.Contains('#') &&
+                    slot.GetObject("Type")?.Get("InventoryType") as string == "Technology") amount = 1;
                 string issue = x < 0 || y < 0 ? UiStrings.Get("finder.slot")
                     : !occupied.Add((x, y)) ? UiStrings.Get("finder.duplicate")
                     : amount < 0 || (max > 0 && amount > max) ? UiStrings.Get("finder.amount")
                     : id.Length == 0 ? "ID" : "";
-                string name = id.Length == 0 ? "—" : database.GetItem(id)?.Name ?? id;
+                string name = id.Length == 0 ? "—" : database.GetItem(id)?.Name ?? database.GetItem(id.Split('#')[0])?.Name ?? id;
                 entries.Add(new(name, id, location, amount, $"{x + 1}, {y + 1}", issue));
             }
         }

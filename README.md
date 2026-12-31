@@ -13,7 +13,13 @@ Edit a No Man’s Sky save on Windows, search your inventories and review change
 5. On **Overview**, select **Find in inventories** to search by item name, internal ID or location. Select **Show issues only** to inspect duplicate positions, invalid quantities and missing IDs.
 6. Use **Save** to review changes and back up the loaded save before writing. **Save a copy** creates a separate .hg file and keeps the original open. A standalone copy excludes account files and platform metadata.
 
-## Editing in 2.1
+## Updates
+
+Choose **Help → Check for Updates** to compare your version with the latest stable GitHub release. **Check for updates at startup** is optional and off by default. Checks send a request to GitHub without save data. If a newer version is available, review its notes and choose **Install update**. Select a writable parent folder. The editor checks the ZIP against GitHub’s SHA-256 digest and extracts it into a new versioned folder. Save your work and close the old editor before starting the new **NMSE.exe**. The previous installation remains available.
+
+## Editing in 2.2
+
+**Inventories** adapt the tiles to the available width. Search by name, ID or category. Press Enter to cycle through matches and Esc to clear the filter. Select **Large tiles** for more room per item. Search only changes the display. Pinned slots stay in place during automatic stacking.
 
 **Overview** adapts to window width. Select a balance to change Units, Nanites or Quicksilver. Artwork appears for exact gallery matches. Use **Top up supplies** or **One-click upgrade** to save named presets. Upgrade presets remember the level and equipment categories. Check the selected ship and multi-tool before applying one.
 
@@ -52,4 +58,4 @@ dotnet publish NMSE.csproj -c Release -p:PublishAot=false --self-contained true
 
 TheBhang maintains this modified edition based on [NMSE 1.7.4](https://github.com/vectorcmdr/NMSE) by vectorcmdr and contributors. See the [change history](CHANGELOG.md), [upstream documentation](README-NMSE.md), [AGPL-3.0 license](LICENSE) and [third-party notices](LICENCE-DATA.txt). The upstream project excludes game-derived portions from its license. No Man’s Sky and its artwork belong to Hello Games. This unofficial project is independent of Hello Games.
 
-[Source code for version 2.1.0](https://github.com/TheBhang/No-Man-Sky-Inventory-editor/tree/v2.1.0)
+[Source code for version 2.2.0](https://github.com/TheBhang/No-Man-Sky-Inventory-editor/tree/v2.2.0)

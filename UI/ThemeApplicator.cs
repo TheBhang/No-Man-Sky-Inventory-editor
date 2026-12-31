@@ -189,6 +189,8 @@ internal static class ThemeApplicator
 				grade.ForeColor = Panels.OverviewPanel.GradeColor(grade.Text);
 				break;
 			case Label label:
+				label.Paint -= PaintDisabledLabel;
+				label.Paint += PaintDisabledLabel;
 				if (ThemeManager.Effective == AppTheme.Dark)
 					label.ForeColor = p.ForegroundText;
 				else
@@ -206,6 +208,18 @@ internal static class ThemeApplicator
 
 		foreach (Control child in control.Controls)
 			ApplyToControl(child, p);
+	}
+
+	private static void PaintDisabledLabel(object? sender, PaintEventArgs e)
+	{
+		if (sender is not Label { Enabled: false, AutoSize: true, Image: null } label ||
+			label is LinkLabel || ThemeManager.Effective != AppTheme.Dark || string.IsNullOrEmpty(label.Text)) return;
+		if (label.BackColor.A != 255) return;
+		e.Graphics.Clear(label.BackColor);
+		var pad = label.Padding;
+		var bounds = new Rectangle(pad.Left, pad.Top, label.Width - pad.Horizontal, label.Height - pad.Vertical);
+		TextRenderer.DrawText(e.Graphics, label.Text, label.Font, bounds, ThemeColors.Dark.SecondaryText,
+			TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
 	}
 
 	/// <summary>Windows Forms draws disabled text almost black, which cannot be read on a dark button.</summary>

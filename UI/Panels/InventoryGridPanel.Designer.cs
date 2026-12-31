@@ -133,10 +133,11 @@ partial class InventoryGridPanel
         {
             AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(6, 4, 6, 4), Tag = "theme:card"
         };
+        _findLabel.Text = UiStrings.Get("common.search");
         _filter.PlaceholderText = UiStrings.Get("grid.filter");
         _largeTiles.Text = UiStrings.Get("grid.large");
         _largeTiles.CheckedChanged += (_, _) => LayoutGridCells();
-        search.Controls.AddRange([_filter, _largeTiles, _usage]);
+        search.Controls.AddRange([_findLabel, _filter, _largeTiles, _usage]);
         splitContainer.Panel1.Controls.Add(search);
         splitContainer.Panel1.Controls.Add(_toolbarPanel);
         splitContainer.Panel1.Controls.Add(_infoPanel);

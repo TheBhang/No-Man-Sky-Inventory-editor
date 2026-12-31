@@ -122,6 +122,12 @@ public class AppConfig
     private static StringComparison PathComparison =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
+    public bool CheckOnStartup
+    {
+        get => GetProperty("CheckOnStartup") == "true";
+        set => SetProperty("CheckOnStartup", value ? "true" : "false");
+    }
+
     public string? Theme
     {
         get => GetProperty("Theme");

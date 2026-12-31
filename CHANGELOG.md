@@ -1,5 +1,12 @@
 # Change history
 
+## 2.2.0 · 31 December 2026
+
+- Added responsive inventory tiles, local search, capacity counters, large tiles and clearer selection, pin and charge indicators.
+- Updated tabs, lists, grids, disabled text and dynamically created ship controls in light and dark themes.
+- Preserved missing optional fields when inspecting older or incomplete save data. Fixed false quantity warnings for procedural upgrades.
+- Added opt-in startup checks and verified side-by-side installation from GitHub Releases. Manual checks distinguish connection failures from an up-to-date installation.
+
 ## 2.1.0 · 31 December 2026
 
 - Redesigned the overview, navigation, forms and tables for light and dark themes. Added responsive cards, direct currency editing and artwork for matching equipment.

@@ -45,6 +45,7 @@ public partial class MainFormResources : Form
     private ToolStripMenuItem _helpMenu = null!;
     private ToolStripMenuItem _helpGitHubItem = null!;
     private ToolStripMenuItem _helpSponsorItem = null!;
+    private readonly ToolStripMenuItem _startupUpdates = new() { CheckOnClick = true };
     private ToolStripMenuItem _helpCheckUpdatesItem = null!;
     private ToolStripMenuItem _helpReleaseNotesItem = null!;
     private ToolStripMenuItem _helpUserGuideItem = null!;
@@ -502,6 +503,17 @@ public partial class MainFormResources : Form
         _helpMenu.DropDownItems.Add(_helpSponsorItem);
         _helpMenu.DropDownItems.Add(new ToolStripSeparator());
         _helpMenu.DropDownItems.Add(_helpCheckUpdatesItem);
+        _startupUpdates.Checked = AppConfig.Instance.CheckOnStartup;
+        _startupUpdates.CheckedChanged += (_, _) =>
+        {
+            AppConfig.Instance.CheckOnStartup = _startupUpdates.Checked;
+            AppConfig.Instance.Save();
+        };
+        _helpMenu.DropDownItems.Add(_startupUpdates);
+        Shown += async (_, _) =>
+        {
+            if (_startupUpdates.Checked) await CheckUpdatesAsync(true);
+        };
         _helpMenu.DropDownItems.Add(_helpReleaseNotesItem);
         _helpMenu.DropDownItems.Add(new ToolStripSeparator());
         _helpMenu.DropDownItems.Add(_helpAboutItem);
@@ -3998,6 +4010,7 @@ public partial class MainFormResources : Form
             _helpGitHubItem.Text = UiStrings.Get("menu.help.github");
             _helpUserGuideItem.Text = UiStrings.Get("menu.help.user_guide");
             _helpSponsorItem.Text = UiStrings.Get("menu.help.sponsor");
+            _startupUpdates.Text = UiStrings.Get("update.startup");
             _helpCheckUpdatesItem.Text = UiStrings.Get("menu.help.check_updates");
             _helpReleaseNotesItem.Text = UiStrings.Get("menu.help.release_notes");
             _helpAboutItem.Text = UiStrings.Get("menu.help.about");
@@ -4117,60 +4130,41 @@ public partial class MainFormResources : Form
     /// Manual update check triggered from Help -> Check for Updates.
     /// Shows feedback even when no update is available.
     /// </summary>
-    private async void OnCheckForUpdates(object? sender, EventArgs e)
+    private async void OnCheckForUpdates(object? sender, EventArgs e) => await CheckUpdatesAsync(false);
+
+    private async Task CheckUpdatesAsync(bool automatic)
     {
-        _statusLabel.Text = UiStrings.Get("update.checking");
+        if (!_helpCheckUpdatesItem.Enabled) return;
+        _helpCheckUpdatesItem.Enabled = false;
+        if (!automatic) _statusLabel.Text = UiStrings.Get("update.checking");
         try
         {
-            var update = await UpdateService.CheckForUpdateAsync(CurrentAppVersion)
-                                            .ConfigureAwait(true);
+            var update = await UpdateService.CheckForUpdateAsync(CurrentAppVersion);
+            if (IsDisposed || Disposing) return;
             if (update != null)
             {
                 _statusLabel.Text = UiStrings.Get("update.available");
-                if (MessageBox.Show(this, UiStrings.Get("update.upstream_available"), UiStrings.Get("update.title"),
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                    Process.Start(new ProcessStartInfo(ReleaseNotesUrl) { UseShellExecute = true });
+                PromptUserForUpdate(update);
             }
-            else
+            else if (!automatic)
             {
                 _statusLabel.Text = UiStrings.Get("update.up_to_date");
-                MessageBox.Show(this,
-                    UiStrings.Format("update.up_to_date_msg", $"{VerMajor}.{VerMinor}.{VerPatch}"),
-                    UiStrings.Get("update.title"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                MessageBox.Show(this, UiStrings.Format("update.up_to_date_msg", CurrentAppVersion.ToString()),
+                    UiStrings.Get("update.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
         catch (Exception ex)
         {
+            if (IsDisposed || Disposing || automatic) return;
             _statusLabel.Text = UiStrings.Get("update.check_failed");
-            MessageBox.Show(this,
-                UiStrings.Format("update.check_failed_msg", ex.Message),
-                UiStrings.Get("update.title"),
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+            MessageBox.Show(this, UiStrings.Format("update.check_failed_msg", ex.Message),
+                UiStrings.Get("update.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+        finally { if (!IsDisposed) _helpCheckUpdatesItem.Enabled = true; }
     }
 
-    /// <summary>
-    /// Shows a dialog offering the user to download and install an update.
-    /// Displays the release notes for the incoming version in a scrollable panel.
-    /// On acceptance, downloads the zip, applies the update, and exits.
-    /// </summary>
-    private async void PromptUserForUpdate(UpdateInfo update)
+    private void PromptUserForUpdate(UpdateInfo update)
     {
-        // If running from a cloud-synced folder, show an advisory before the
-        // update prompt so the user knows they may need to relaunch manually
-        // should the sync agent briefly lock the new executable during upload.
-        if (UpdateService.IsInKnownSyncFolder(AppContext.BaseDirectory))
-        {
-            MessageBox.Show(this,
-                UiStrings.Get("update.sync_folder_advisory"),
-                UiStrings.Get("update.title"),
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
-        }
-
         DialogResult result;
         using (var dialog = new Form
         {
@@ -4267,7 +4261,7 @@ public partial class MainFormResources : Form
                 MinimumSize   = new Size(80, 26),
                 AutoSize      = true,
             };
-            var yesButton = new Button
+            var yesButton = new AccentButton
             {
                 Text          = UiStrings.Get("update.prompt_yes"),
                 DialogResult  = DialogResult.Yes,
@@ -4287,14 +4281,17 @@ public partial class MainFormResources : Form
             // (a focused read-only RichTextBox auto-selects all its text).
             dialog.Shown += (s, e) => yesButton.Focus();
 
+            ThemeApplicator.ApplyToDialogForm(dialog);
             result = dialog.ShowDialog(this);
         }
 
         if (result != DialogResult.Yes)
             return;
 
-        string zipPath = Path.Combine(Path.GetTempPath(),
-            $"NMSE-update-{update.RemoteVersion.ToString(3)}.zip");
+        using var folder = new FolderBrowserDialog { Description = UiStrings.Get("update.folder"), UseDescriptionForTitle = true };
+        if (folder.ShowDialog(this) != DialogResult.OK) return;
+        string parent = folder.SelectedPath;
+        string zipPath = Path.Combine(Path.GetTempPath(), $"NMSE-{Guid.NewGuid():N}.zip");
 
         // Show a modal, non-closable progress dialog so the user cannot interact
         // with the editor while the download and apply steps are running.
@@ -4331,6 +4328,7 @@ public partial class MainFormResources : Form
             {
                 var progress = new Progress<(long received, long? total)>(p =>
                 {
+                    if (progressDialog.IsDisposed) return;
                     if (p.total > 0)
                     {
                         int pct = (int)(p.received * 100 / p.total.Value);
@@ -4352,47 +4350,22 @@ public partial class MainFormResources : Form
                 dlgProgressBar.Style = ProgressBarStyle.Continuous;
                 dlgProgressBar.Value = 100;
 
-                // Yield briefly so the UI repaints the final label before the
-                // synchronous apply step blocks the message pump.
-                await Task.Delay(50).ConfigureAwait(true);
-
-                bool launched = UpdateService.ApplyUpdateAndRelaunch(zipPath);
+                string installed = await Task.Run(() => UpdateService.InstallAlongsideAsync(zipPath, parent, update));
                 progressDialog.Close();
-                if (launched)
-                {
-                    Application.Exit();
-                }
-                else
-                {
-                    MessageBox.Show(this,
-                        UiStrings.Get("update.apply_failed_msg"),
-                        UiStrings.Get("update.title"),
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
-                }
-            }
-            catch (UpdateSyncLockException)
-            {
-                progressDialog.Close();
-                MessageBox.Show(this,
-                    UiStrings.Get("update.sync_lock_msg"),
-                    UiStrings.Get("update.sync_lock_title"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                MessageBox.Show(this, UiStrings.Format("update.ready", installed), UiStrings.Get("update.title"));
+                try { Process.Start(new ProcessStartInfo(installed) { UseShellExecute = true }); }
+                catch { /* The full path was shown above. */ }
             }
             catch (Exception ex)
             {
                 progressDialog.Close();
-                MessageBox.Show(this,
-                    UiStrings.Format("update.download_failed_msg", ex.Message),
-                    UiStrings.Get("update.title"),
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-                // Clean up partial download.
-                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+                MessageBox.Show(this, UiStrings.Format("update.download_failed_msg", ex.Message),
+                    UiStrings.Get("update.title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+            finally { try { File.Delete(zipPath); } catch { } }
         };
 
+        ThemeApplicator.ApplyToDialogForm(progressDialog);
         progressDialog.ShowDialog(this);
     }
 

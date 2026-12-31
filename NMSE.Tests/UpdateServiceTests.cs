@@ -5,6 +5,52 @@ namespace NMSE.Tests;
 
 public class UpdateServiceTests
 {
+    [Fact]
+    public void StablePackageUsesExactAssetAndTag()
+    {
+        string digest = new string('a', 64);
+        string json = $$"""
+            {"tag_name":"v2.3.0","name":"Game 7.16.0","assets":[{"name":"other.zip"},
+            {"name":"NMS-Inventory-Editor-win-x64.zip","digest":"sha256:{{digest}}",
+            "browser_download_url":"https://github.com/TheBhang/No-Man-Sky-Inventory-editor/releases/download/v2.3.0/NMS-Inventory-Editor-win-x64.zip"}]}
+            """;
+        var current = new Version(2, 2, 0);
+        var update = UpdateService.ReadStableRelease(json, current);
+        Assert.Equal(new Version(2, 3, 0), update!.RemoteVersion);
+        Assert.Equal(digest, update.Sha256);
+        Assert.Null(UpdateService.ReadStableRelease(json, update.RemoteVersion));
+        Assert.Throws<InvalidDataException>(() => UpdateService.ReadStableRelease(json.Replace("TheBhang", "other"), current));
+        Assert.Throws<InvalidDataException>(() => UpdateService.ReadStableRelease(json.Replace(digest, "bad"), current));
+        Assert.Throws<InvalidDataException>(() => UpdateService.ReadStableRelease(json.Replace("v2.3.0", "v2.3.0-beta"), current));
+    }
+
+    [Fact]
+    public async Task VerifiedInstallKeepsExistingFilesAndRejectsBadHash()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            string file = Path.Combine(folder.FullName, "package.zip");
+            using (var zip = System.IO.Compression.ZipFile.Open(file, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                zip.CreateEntry("NMSE.exe");
+                zip.CreateEntry("NMSE.dll");
+                zip.CreateEntry("Resources/ui/lang/en-GB.json");
+            }
+            var update = new UpdateInfo("v2.3.0", new Version(2, 3, 0), "", null);
+            await Assert.ThrowsAsync<InvalidDataException>(() => UpdateService.InstallAlongsideAsync(file, folder.FullName, update));
+            Assert.Empty(folder.GetDirectories());
+            var valid = update with { Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file))) };
+            string installed = await UpdateService.InstallAlongsideAsync(file, folder.FullName, valid);
+            string exe = Path.Combine(installed, "NMSE.exe");
+            File.WriteAllText(exe, "original");
+            await Assert.ThrowsAnyAsync<IOException>(() => UpdateService.InstallAlongsideAsync(file, folder.FullName, valid));
+            Assert.Equal("original", File.ReadAllText(exe));
+            Assert.Single(folder.GetDirectories());
+        }
+        finally { folder.Delete(true); }
+    }
+
     // ParseVersion
 
     [Theory]

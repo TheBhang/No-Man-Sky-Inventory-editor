@@ -526,7 +526,8 @@ public partial class InventoryGridPanel : UserControl
         DataModified += (_, _) => RefreshMatches();
     }
 
-    private readonly TextBox _filter = new() { Width = 160, Margin = new Padding(0, 3, 10, 3) };
+    private readonly Label _findLabel = new() { AutoSize = true, Anchor = AnchorStyles.Left };
+    private readonly TextBox _filter = new() { Width = 132, Margin = new Padding(0, 3, 10, 3) };
     private readonly Label _usage = new() { AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly CheckBox _largeTiles = new() { AutoSize = true, Anchor = AnchorStyles.Left };
     private bool _layingOut;
@@ -559,10 +560,10 @@ public partial class InventoryGridPanel : UserControl
         try
         {
             int columns = _cells.Max(c => c.GridX) + 1;
-            int gap = LogicalToDeviceUnits(4);
+            int gap = LogicalToDeviceUnits(_gridContainer.Width / columns < LogicalToDeviceUnits(52) ? 2 : 4);
             int room = _gridContainer.Width - SystemInformation.VerticalScrollBarWidth - gap;
             int width = _largeTiles.Checked ? LogicalToDeviceUnits(CellWidth)
-                : Math.Clamp(room / columns - gap, LogicalToDeviceUnits(44), LogicalToDeviceUnits(CellWidth));
+                : Math.Clamp(room / columns - gap, LogicalToDeviceUnits(38), LogicalToDeviceUnits(CellWidth));
             int height = Math.Min(LogicalToDeviceUnits(CellHeight), width + LogicalToDeviceUnits(30));
             var scroll = _gridContainer.AutoScrollPosition;
             foreach (var cell in _cells)
@@ -1266,7 +1267,7 @@ public partial class InventoryGridPanel : UserControl
                     cell.UpdateDisplay();
                 }
 
-                cell.Click += OnCellClicked;
+                cell.MouseClick += OnCellClicked;
                 cell.PinToggleClicked += OnCellPinToggleClicked;
                 AttachRightClickHandler(cell);
                 AttachDragHandlers(cell);
@@ -2348,9 +2349,9 @@ public partial class InventoryGridPanel : UserControl
         return count;
     }
 
-    private void OnCellClicked(object? sender, EventArgs e)
+    private void OnCellClicked(object? sender, MouseEventArgs e)
     {
-        if (sender is not SlotCell cell) return;
+        if (e.Button != MouseButtons.Left || sender is not SlotCell cell) return;
         SelectCell(cell);
     }
 
@@ -4420,6 +4421,7 @@ public partial class InventoryGridPanel : UserControl
 
     public void ApplyUiLocalisation()
     {
+        _findLabel.Text = UiStrings.Get("common.search");
         _filter.PlaceholderText = UiStrings.Get("grid.filter");
         _largeTiles.Text = UiStrings.Get("grid.large");
         RefreshMatches();
@@ -4697,7 +4699,6 @@ public partial class InventoryGridPanel : UserControl
         private bool _amountVisible;
         private string _pinText = "";
         private bool _pinVisible;
-        private Color _pinForeColor = Color.Gainsboro;
 
         // Marquee scrolling state
         private System.Windows.Forms.Timer? _marqueeTimer;
@@ -5003,6 +5004,13 @@ public partial class InventoryGridPanel : UserControl
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     g.DrawImage(_displayImage, (w - iw) / 2, top + (bottom - top - ih) / 2, iw, ih);
                 }
+                else if (bottom > top)
+                {
+                    var iconBox = new Rectangle(inset, top, w - 2 * inset, bottom - top);
+                    using var fallback = new Font("Segoe MDL2 Assets", 12f);
+                    TextRenderer.DrawText(g, "\uE7B8", fallback, iconBox, tint,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                }
                 var header = new Rectangle(inset, 2, w - 2 * inset, NameBarHeight);
                 using var ink = new SolidBrush(IsSupercharged ? p.WarningOrange : p.ForegroundText);
                 using var format = new StringFormat
@@ -5025,7 +5033,7 @@ public partial class InventoryGridPanel : UserControl
                 if (_amountVisible)
                 {
                     var bounds = new Rectangle(1, bottom - 1, w - 2, AmountBarHeight);
-                    string text = w < LogicalToDeviceUnits(76) && !IsTechChargeable ? Amount.ToString("N0", CultureInfo.CurrentCulture) : _amountText;
+                    string text = w < LogicalToDeviceUnits(76) && !IsTechChargeable ? Amount.ToString(w < LogicalToDeviceUnits(44) ? "0" : "N0", CultureInfo.CurrentCulture) : _amountText;
                     g.DrawString(text, SharedAmountFont, ink, bounds, format);
                     if (MaxAmount > 0 && Amount >= 0)
                     {
@@ -5043,7 +5051,7 @@ public partial class InventoryGridPanel : UserControl
                 var pin = GetPinRect();
                 using var pinBg = new SolidBrush(p.NavBackground);
                 g.FillEllipse(pinBg, pin);
-                TextRenderer.DrawText(g, _pinText, SharedNameFont, pin, _pinHovered ? p.Accent : _pinForeColor,
+                TextRenderer.DrawText(g, _pinText, SharedNameFont, pin, _pinHovered || IsPinnedForAutoStack ? p.Accent : p.ForegroundText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
             if (!Matches && !_hovered && !_isSelected)
@@ -5218,7 +5226,6 @@ public partial class InventoryGridPanel : UserControl
             if (!show) return;
 
             _pinText = IsPinnedForAutoStack ? "🔒" : "🔓";
-            _pinForeColor = IsPinnedForAutoStack ? Color.Gold : Color.Gainsboro;
         }
 
         protected override void Dispose(bool disposing)

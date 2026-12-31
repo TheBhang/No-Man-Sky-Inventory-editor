@@ -425,36 +425,68 @@ public static class UpdateService
     /// <summary>
     /// Queries the GitHub Releases API and returns an <see cref="UpdateInfo"/>
     /// if a version newer than <paramref name="currentVersion"/> is available.
-    /// Returns <c>null</c> when up-to-date or on any network/parse error.
+    /// Returns null only for a valid release no newer than this installation.
     /// </summary>
     public static async Task<UpdateInfo?> CheckForUpdateAsync(Version currentVersion)
     {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        string json = await Http.GetStringAsync(ReleasesApiUrl, timeout.Token).ConfigureAwait(false);
+        return ReadStableRelease(json, currentVersion);
+    }
+
+    public const string PackageName = "NMS-Inventory-Editor-win-x64.zip";
+
+    public static UpdateInfo? ReadStableRelease(string json, Version current)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var release = doc.RootElement;
+        if ((release.TryGetProperty("draft", out var draft) && draft.GetBoolean()) ||
+            (release.TryGetProperty("prerelease", out var preview) && preview.GetBoolean()))
+            throw new InvalidDataException("Expected a stable GitHub release.");
+        string tag = release.GetProperty("tag_name").GetString() ?? "";
+        if (!Version.TryParse(tag.TrimStart('v'), out var remote) || remote.Build < 0 ||
+            tag != $"v{remote.ToString(3)}")
+            throw new InvalidDataException("Invalid release version.");
+        if (!IsNewer(current, remote)) return null;
+
+        string expected = $"https://github.com/{GitHubOwner}/{GitHubRepo}/releases/download/{tag}/{PackageName}";
+        foreach (var asset in release.GetProperty("assets").EnumerateArray())
+        {
+            if (asset.GetProperty("name").GetString() != PackageName ||
+                asset.GetProperty("browser_download_url").GetString() != expected) continue;
+            string digest = asset.GetProperty("digest").GetString() ?? "";
+            if (digest.Length != 71 || !digest.StartsWith("sha256:", StringComparison.Ordinal) ||
+                !digest[7..].All(Uri.IsHexDigit)) break;
+            return new UpdateInfo(tag, remote, expected, FindReleaseNotes(release)) { Sha256 = digest[7..] };
+        }
+        throw new InvalidDataException("Windows x64 package or SHA-256 digest unavailable.");
+    }
+
+    // Extract into an isolated folder. Never overwrite the running editor or a previous installation.
+    public static async Task<string> InstallAlongsideAsync(string archive, string parent, UpdateInfo update)
+    {
+        await using var stream = File.OpenRead(archive);
+        byte[] hash = await System.Security.Cryptography.SHA256.HashDataAsync(stream).ConfigureAwait(false);
+        if (!Convert.ToHexString(hash).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("SHA-256 mismatch.");
+        stream.Position = 0;
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+        if (zip.GetEntry("NMSE.exe") == null || zip.GetEntry("NMSE.dll") == null ||
+            zip.GetEntry("Resources/ui/lang/en-GB.json") == null)
+            throw new InvalidDataException("Incomplete editor package.");
+        string destination = Path.Combine(parent, $"NMS-Inventory-Editor-{update.RemoteVersion}");
+        // Use the same volume for the final atomic directory move.
+        string temp = Path.Combine(parent, $".nmse-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(temp);
         try
         {
-            string json = await Http.GetStringAsync(ReleasesApiUrl).ConfigureAwait(false);
-            using var doc = JsonDocument.Parse(json);
-            var release = doc.RootElement;
-
-            string? titleOrTag   = FindReleaseVersion(release);
-            Version? remote      = ParseVersion(titleOrTag);
-            string?  downloadUrl = FindAssetDownloadUrl(release);
-
-            if (remote == null || downloadUrl == null)
-                return null;
-
-            if (!IsNewer(currentVersion, remote))
-                return null;
-
-            return new UpdateInfo(
-                titleOrTag ?? remote.ToString(),
-                remote,
-                downloadUrl,
-                FindReleaseNotes(release));
+            zip.ExtractToDirectory(temp);
+            Directory.Move(temp, destination);
+            return destination;
         }
-        catch
+        finally
         {
-            // Swallow – update checks must never crash the app.
-            return null;
+            if (Directory.Exists(temp)) Directory.Delete(temp, true);
         }
     }
 
@@ -475,7 +507,8 @@ public static class UpdateService
             && !uri.Host.Equals("objects.githubusercontent.com", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Download blocked: URL host '{uri.Host}' is not a known GitHub domain");
 
-        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead)
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, deadline.Token)
                                        .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
@@ -488,7 +521,7 @@ public static class UpdateService
 
         var buffer = new byte[81920];
         int bytesRead;
-        while ((bytesRead = await httpStream.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+        while ((bytesRead = await httpStream.ReadAsync(buffer, deadline.Token).ConfigureAwait(false)) > 0)
         {
             await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead)).ConfigureAwait(false);
             received += bytesRead;
@@ -852,7 +885,10 @@ public record UpdateInfo(
     string   Title,
     Version  RemoteVersion,
     string   DownloadUrl,
-    string?  ReleaseNotes);
+    string?  ReleaseNotes)
+{
+    public string Sha256 { get; init; } = "";
+}
 
 /// <summary>
 /// Thrown when the updated executable cannot be launched because a cloud-sync
