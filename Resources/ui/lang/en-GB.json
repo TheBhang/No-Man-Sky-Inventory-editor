@@ -2698,6 +2698,8 @@
   "dialog.game_running": "No Man's Sky is running. Close the game first, otherwise it would overwrite your changes. Your edits stay open here.",
   "dialog.backup_failed": "The save was not written, because it could not be backed up first:\n{0}",
   "dialog.verify_failed": "The written save does not match the edited data. Use Edit > Restore Backup before starting the game.",
+  "dialog.verify_failed_kept": "The new file did not pass verification and was discarded. Your previous save was not changed.",
+  "dialog.account_save_failed": "The save was written, but account data (such as unlocked rewards) was not:\n{0}\n\nSave again to retry.",
   "menu.tools.leftover_teleports": "Remove Leftover Base Teleports...",
   "review.title": "Review Changes",
   "review.summary": "{0} change(s) will be written. A backup is made first.",

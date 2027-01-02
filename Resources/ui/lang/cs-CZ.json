@@ -962,6 +962,8 @@
   "dialog.game_running": "No Man's Sky běží. Nejdřív hru zavřete, jinak by vaše změny přepsala. Úpravy tu zůstanou otevřené.",
   "dialog.backup_failed": "Save nebyl zapsán, protože se ho nepodařilo předem zálohovat:\n{0}",
   "dialog.verify_failed": "Zapsaný save neodpovídá upraveným datům. Před spuštěním hry použijte Úpravy > Obnovit zálohu.",
+  "dialog.verify_failed_kept": "Nový soubor neprošel kontrolou a byl zahozen. Původní save zůstal beze změny.",
+  "dialog.account_save_failed": "Save byl zapsán, ale data účtu (například odemčené odměny) ne:\n{0}\n\nUložte znovu a zápis se zopakuje.",
   "menu.tools.leftover_teleports": "Odstranit teleporty zrušených základen...",
   "review.title": "Kontrola změn před uložením",
   "review.summary": "Zapíše se změn: {0}. Nejdřív se vytvoří záloha.",

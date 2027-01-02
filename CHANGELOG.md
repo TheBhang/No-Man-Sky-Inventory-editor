@@ -1,5 +1,13 @@
 # Change history
 
+## Unreleased
+
+- Verify a new save before it replaces the previous file. A failed check leaves the existing save unchanged.
+- Update downloads stop only after 60 seconds without data, so slow connections can finish. A running download can be cancelled.
+- Report separately when the save was written but account data was not.
+- Removed the unused in-place updater.
+- Fixed tests that failed at random because of shared companion data.
+
 ## 2.2.0 · 31 December 2026
 
 - Added responsive inventory tiles, local search, capacity counters, large tiles and clearer selection, pin and charge indicators.

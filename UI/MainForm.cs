@@ -2883,6 +2883,8 @@ public partial class MainFormResources : Form
             return;
         }
 
+        // True only while account data is being written, when the save itself is already on disk.
+        bool writingAccount = false;
         try
         {
             // Force any focused text field to lose focus, triggering its Leave handler
@@ -2963,7 +2965,9 @@ public partial class MainFormResources : Form
                 // Account data uses raw LZ4 block compression, not NMS streaming.
                 if (_accountPanel.AccountData != null)
                 {
+                    writingAccount = true;
                     SaveFileManager.SaveXboxAccountData(_xboxSavePath, _accountPanel.AccountData);
+                    writingAccount = false;
                 }
 
                 UpdateCurrentSlotLabel();
@@ -2985,16 +2989,17 @@ public partial class MainFormResources : Form
             if (_ps4NomanSkyPath != null)
             {
                 SaveFileManager.SaveNomanSkyFile(_ps4NomanSkyPath, _currentSaveData);
-                SaveFileManager.VerifySave(_ps4NomanSkyPath, _currentSaveData);
 
                 // Write account data file to disk (if loaded). macOS account data is
                 // MXML-sourced and is written by the account panel's MXML sync instead.
                 if (_accountPanel.AccountData != null && _accountPanel.AccountFilePath != null
                     && !_accountPanel.IsMxmlSource)
                 {
+                    writingAccount = true;
                     _accountPanel.AccountData.NameMapper ??= JsonParser.GetDefaultMapper();
                     SaveFileManager.SaveToFile(_accountPanel.AccountFilePath, _accountPanel.AccountData,
                         compress: false, writeMeta: true, platform: _detectedPlatform, slotIndex: 0);
+                    writingAccount = false;
                 }
 
                 UpdateCurrentSlotLabel();
@@ -3015,13 +3020,10 @@ public partial class MainFormResources : Form
             bool isPs4Htos = _detectedPlatform == SaveFileManager.Platform.PS4 && _ps4MemoryDatPath == null;
             bool compress = !isPs4Htos;
 
-            // Write save file to disk with platform-appropriate meta
+            // Write save file to disk with platform-appropriate meta. The new file is read back
+            // first and replaces the save only when it holds exactly what was meant to be written.
             SaveFileManager.SaveToFile(_currentFilePath!, _currentSaveData,
-                compress: compress, writeMeta: true, platform: _detectedPlatform, slotIndex: metaSlotIdx);
-
-            // Read the file back: it must hold exactly what was meant to be written.
-            if (SaveFileManager.LoadSaveFile(_currentFilePath!).ToString() != _currentSaveData.ToString())
-                throw new IOException(UiStrings.Get("dialog.verify_failed"));
+                compress: compress, writeMeta: true, platform: _detectedPlatform, slotIndex: metaSlotIdx, verify: true);
 
             // Write account data file to disk (if loaded).
             // accountdata.hg is always plain JSON with a null terminator - no LZ4 compression.
@@ -3032,12 +3034,14 @@ public partial class MainFormResources : Form
             if (_accountPanel.AccountData != null && _accountPanel.AccountFilePath != null
                 && !_accountPanel.IsMxmlSource)
             {
+                writingAccount = true;
                 if (_detectedPlatform == SaveFileManager.Platform.PS4)
                     _accountPanel.AccountData.NameMapper ??= JsonParser.GetDefaultMapper();
 
                 bool writeAccountMeta = isPs4Htos;
                 SaveFileManager.SaveToFile(_accountPanel.AccountFilePath, _accountPanel.AccountData,
                     compress: false, writeMeta: writeAccountMeta, platform: _detectedPlatform, slotIndex: 0);
+                writingAccount = false;
             }
 
             _statusLabel.Text = string.IsNullOrEmpty(backupRoot)
@@ -3051,10 +3055,16 @@ public partial class MainFormResources : Form
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+        catch (SaveVerificationException)
+        {
+            MessageBox.Show(this, UiStrings.Get("dialog.verify_failed_kept"), UiStrings.Get("dialog.error"),
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
         catch (Exception ex)
         {
-            MessageBox.Show(this, UiStrings.Format("dialog.save_failed", ex.Message), UiStrings.Get("dialog.error"),
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            // The edits stay marked as unsaved either way, so saving again retries both files.
+            MessageBox.Show(this, UiStrings.Format(writingAccount ? "dialog.account_save_failed" : "dialog.save_failed", ex.Message),
+                UiStrings.Get("dialog.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -4293,14 +4303,15 @@ public partial class MainFormResources : Form
         string parent = folder.SelectedPath;
         string zipPath = Path.Combine(Path.GetTempPath(), $"NMSE-{Guid.NewGuid():N}.zip");
 
-        // Show a modal, non-closable progress dialog so the user cannot interact
-        // with the editor while the download and apply steps are running.
+        // Show a modal progress dialog so the user cannot interact with the editor while
+        // the download and apply steps are running. Only the download can be cancelled.
+        using var cancellation = new CancellationTokenSource();
         using var progressDialog = new Form
         {
             Text            = UiStrings.Get("update.title"),
             FormBorderStyle = FormBorderStyle.FixedDialog,
             StartPosition   = FormStartPosition.CenterParent,
-            ClientSize      = new Size(380, 90),
+            ClientSize      = new Size(380, 124),
             MaximizeBox     = false,
             MinimizeBox     = false,
             ControlBox      = false,
@@ -4321,6 +4332,17 @@ public partial class MainFormResources : Form
         };
         progressDialog.Controls.Add(dlgStatusLabel);
         progressDialog.Controls.Add(dlgProgressBar);
+        var dlgCancelButton = new Button
+        {
+            Text   = UiStrings.Get("common.cancel"),
+            Bounds = new System.Drawing.Rectangle(268, 84, 100, 28),
+        };
+        dlgCancelButton.Click += (_, _) =>
+        {
+            dlgCancelButton.Enabled = false;
+            cancellation.Cancel();
+        };
+        progressDialog.Controls.Add(dlgCancelButton);
 
         progressDialog.Shown += async (_, _) =>
         {
@@ -4343,9 +4365,10 @@ public partial class MainFormResources : Form
                     }
                 });
 
-                await UpdateService.DownloadFileAsync(update.DownloadUrl, zipPath, progress)
+                await UpdateService.DownloadFileAsync(update.DownloadUrl, zipPath, progress, cancellation.Token)
                                    .ConfigureAwait(true);
 
+                dlgCancelButton.Enabled = false;
                 dlgStatusLabel.Text  = UiStrings.Get("update.applying");
                 dlgProgressBar.Style = ProgressBarStyle.Continuous;
                 dlgProgressBar.Value = 100;
@@ -4355,6 +4378,10 @@ public partial class MainFormResources : Form
                 MessageBox.Show(this, UiStrings.Format("update.ready", installed), UiStrings.Get("update.title"));
                 try { Process.Start(new ProcessStartInfo(installed) { UseShellExecute = true }); }
                 catch { /* The full path was shown above. */ }
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                progressDialog.Close();
             }
             catch (Exception ex)
             {
